@@ -77,3 +77,11 @@
 - Passed Ruff, all 102 pytest tests, the Vite production build, the Python wheel build, and the offline evaluation smoke. All 20 Cohere adapter tests passed with mocked HTTP on SDK 5.20.0 and 7.3.1. A 390 px Chrome smoke verified cited timeout recovery and current and legacy timeline messages. The persisted audit events matched after a file-backed SQLite restart.
 - Pushed 8 commits to `Abel356/Bastion` main, including this record. This narrow task supported eight buildable checkpoints across fallback reasons, timeout recovery, the Security UI, request limits, regression tests, and the handoff.
 - Live Cohere and PostgreSQL remain unverified. The workstation had no Cohere API key or PostgreSQL runtime.
+
+## November 28, 2026
+
+- Cohere Rerank HTTP 429 now keeps the document search running with up to four SQL-authorized, scanner-cleared passages in lexical order. Rerank makes one attempt, and HTTP 401 and 403 still stop the run. Security sees a distinct rate-limit reason without provider response details. [Cohere Rerank API](https://docs.cohere.com/reference/rerank)
+- Passed Ruff, all 103 pytest tests, the Vite production build, the Python wheel build, and the offline evaluation smoke. The 38 adapter and API tests passed with mocked HTTP on Cohere SDK 5.20.0 and 7.3.1.
+- A 390 px Chrome smoke verified cited recovery, employee audit denial, and the rate-limit, timeout, and legacy fallback messages. Security received identical audit events after a file-backed SQLite restart.
+- Pushed 5 buildable commits to `Abel356/Bastion` main, including this handoff. This narrow task supported five checkpoints covering recovery, the Security display, the cited HTTP integration, the authorization failure regression, and the handoff.
+- Live Cohere and PostgreSQL remain unverified. The workstation had no Cohere API key or PostgreSQL runtime.

@@ -1,6 +1,6 @@
-# TODO — November 28, 2026
+# TODO — November 29, 2026
 
-**Keep document searches available when Cohere Rerank is rate-limited.** On HTTP 429 from Rerank,
-reuse the four-passage lexical fallback and show a distinct reason in the Security timeline.
-Verify with mocked HTTP that the run returns cited, scanner-cleared evidence on a single Rerank
-attempt and that provider authorization failures still stop the run.
+**Add an opt-in Cohere embedding backfill for the seeded corpus.** In a dedicated command,
+fill missing chunk embeddings in bounded batches using Cohere's `search_document` input type.
+Validate each batch of 1,024-dimensional vectors before committing it. Verify with mocked
+HTTP that a failed batch can be retried, completed chunks are skipped, and source IDs stay stable.
