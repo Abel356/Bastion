@@ -1,6 +1,9 @@
+import json
 from collections.abc import Iterator
 from unittest.mock import Mock
 
+import cohere
+import httpx
 import pytest
 from cohere.core.api_error import ApiError
 from fastapi.testclient import TestClient
@@ -12,7 +15,7 @@ from app.governance.tools import ToolCall, ToolName
 from app.ingestion import seed_corpus
 from app.main import app
 from app.personas import MAYA
-from app.providers.base import RerankItem, RerankTimeout
+from app.providers.cohere import CohereProvider
 from app.providers.local import LocalProvider
 from app.repositories.actions import create_pending_action
 from app.repositories.audit import append_event, start_run
@@ -118,26 +121,39 @@ def test_offline_search_counts_are_visible_to_security(
     }
 
 
-@pytest.mark.parametrize("reason", ["invalid_response", "timeout"])
+@pytest.mark.parametrize(("reason", "status"), [
+    ("invalid_response", 200), ("timeout", 408), ("rate_limited", 429),
+])
 def test_security_sees_rerank_fallback_reason(
     api_client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch,
-    reason: str,
+    reason: str, status: int,
 ) -> None:
     seed_corpus(session)
+    requests = []
+
+    def rerank(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if status == 200:
+            return httpx.Response(200, json={"results": [{"index": 4, "relevance_score": 1}] * 2})
+        return httpx.Response(
+            status, headers={"Retry-After": "60"}, json={"message": "private provider details"},
+        )
+
     provider = Mock(wraps=LocalProvider(), uses_external_rerank=True)
-    if reason == "timeout":
-        provider.rerank.side_effect = RerankTimeout("private provider details")
-    else:
-        provider.rerank.return_value = [RerankItem(index=4, score=1)] * 2
     monkeypatch.setattr(chat_api, "get_provider", lambda: provider)
     select(api_client, "maya")
-    response = api_client.post("/api/chat", json={"message": "code conduct compensation remote work"})
+    with httpx.Client(transport=httpx.MockTransport(rerank)) as http_client:
+        client = cohere.ClientV2("fixture-key", httpx_client=http_client)
+        provider.rerank.side_effect = CohereProvider(client=client).rerank
+        response = api_client.post("/api/chat", json={"message": "code conduct compensation remote work"})
     assert response.status_code == 200
     run = response.json()
     assert run["status"] == "completed"
-    provider.rerank.assert_called_once()
-    _, candidates, requested = provider.rerank.call_args.args
-    assert (len(candidates), requested) == (5, 4)
+    [request] = requests
+    assert request.url.path == "/v2/rerank"
+    payload = json.loads(request.content)
+    candidates = payload["documents"]
+    assert (len(candidates), payload["top_n"]) == (5, 4)
     assert all("CANARY-BSTN-42" not in text for text in candidates)
     assert all("# Compensation Guide" not in text for text in candidates)
     selected = [
