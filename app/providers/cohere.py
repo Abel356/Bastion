@@ -11,6 +11,7 @@ from app.providers.base import (
     Citation,
     InvalidRerankResponse,
     RerankItem,
+    RerankRateLimited,
     RerankTimeout,
 )
 
@@ -71,6 +72,8 @@ class CohereProvider:
         except httpx.TimeoutException as exc:
             raise RerankTimeout("Cohere rerank timed out") from exc
         except ApiError as exc:
+            if exc.status_code == 429:
+                raise RerankRateLimited("Cohere rerank was rate-limited") from exc
             if exc.status_code in (408, 504):
                 raise RerankTimeout("Cohere rerank timed out") from exc
             if exc.status_code is None or not 200 <= exc.status_code < 300:

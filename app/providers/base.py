@@ -15,6 +15,10 @@ class RerankTimeout(TimeoutError):
     """The provider timed out while ranking candidates."""
 
 
+class RerankRateLimited(RuntimeError):
+    """The provider rate-limited the ranking request."""
+
+
 class RerankItem(BaseModel):
     index: int = Field(strict=True)
     score: float

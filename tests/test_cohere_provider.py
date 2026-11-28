@@ -6,7 +6,7 @@ import httpx
 import pytest
 from cohere.core.api_error import ApiError
 
-from app.providers.base import InvalidRerankResponse, RerankTimeout
+from app.providers.base import InvalidRerankResponse, RerankRateLimited, RerankTimeout
 from app.providers.cohere import CohereProvider
 
 
@@ -74,7 +74,7 @@ def test_rerank_reports_malformed_success_response(body: bytes) -> None:
             CohereProvider(client=client).rerank("query", ["a"], 1)
 
 
-@pytest.mark.parametrize("status", [401, 403, 429, 503])
+@pytest.mark.parametrize("status", [401, 403, 503])
 def test_rerank_preserves_other_http_failures(status: int) -> None:
     transport = httpx.MockTransport(lambda request: httpx.Response(status, json={}))
     with httpx.Client(transport=transport) as http_client:
@@ -84,17 +84,23 @@ def test_rerank_preserves_other_http_failures(status: int) -> None:
         assert failure.value.status_code == status
 
 
-@pytest.mark.parametrize("status", [408, 504])
-def test_rerank_reports_http_timeouts_without_retry(status: int) -> None:
+@pytest.mark.parametrize(("status", "error", "message"), [
+    (408, RerankTimeout, "Cohere rerank timed out"),
+    (429, RerankRateLimited, "Cohere rerank was rate-limited"),
+    (504, RerankTimeout, "Cohere rerank timed out"),
+])
+def test_rerank_reports_recoverable_http_errors_without_retry(
+    status: int, error: type[Exception], message: str,
+) -> None:
     requests = []
 
-    def timeout(request: httpx.Request) -> httpx.Response:
+    def reject(request: httpx.Request) -> httpx.Response:
         requests.append(request)
-        return httpx.Response(status, json={"message": "Request timed out"})
+        return httpx.Response(status, headers={"Retry-After": "60"}, json={"message": "Provider error"})
 
-    with httpx.Client(transport=httpx.MockTransport(timeout)) as http_client:
+    with httpx.Client(transport=httpx.MockTransport(reject)) as http_client:
         client = cohere.ClientV2("fixture-key", httpx_client=http_client)
-        with pytest.raises(RerankTimeout, match="Cohere rerank timed out"):
+        with pytest.raises(error, match=message):
             CohereProvider(client=client).rerank("query", ["a"], 1)
     assert len(requests) == 1
 
