@@ -10,6 +10,12 @@ const searchMetrics = [
   ['Selected for context', 'context_passage_count'],
 ] as const
 
+function rerankFallbackMessage(reason: unknown): string {
+  if (reason === 'rate_limited') return 'Used lexical order after Cohere Rerank was rate-limited.'
+  if (reason === 'timeout') return 'Used lexical order after reranking timed out.'
+  return 'Used lexical order after an invalid rerank response.'
+}
+
 function TimelineEvent({ event }: { event: AuditEvent }) {
   const { event_type, payload } = event
   const isSearch = event_type === 'tool_decision' && payload.tool === 'search_documents'
@@ -28,9 +34,7 @@ function TimelineEvent({ event }: { event: AuditEvent }) {
       </div>)}
       {payload.rerank_fallback === true && <div>
         <dt>Rerank fallback</dt>
-        <dd>{payload.rerank_fallback_reason === 'timeout'
-          ? 'Used lexical order after reranking timed out.'
-          : 'Used lexical order after an invalid rerank response.'}</dd>
+        <dd>{rerankFallbackMessage(payload.rerank_fallback_reason)}</dd>
       </div>}
       <div><dt>Selected source IDs</dt><dd>{sources.length ? sources.join(', ') : 'None'}</dd></div>
     </dl>
