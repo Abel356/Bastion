@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app import embedding_backfill
 from app.embedding_backfill import BATCH_SIZE, backfill_embeddings
 from app.ingestion import seed_corpus
-from app.models import ChunkRow
+from app.models import ChunkRow, DocumentRow
 from app.providers.cohere import CohereProvider
 
 
@@ -105,3 +105,32 @@ def test_failed_backfill_batch_can_be_retried_through_command(
         assert [text for batch in requests[2:] for text in batch] == remaining
         with file_sessions() as session:
             assert all(session.scalars(select(ChunkRow.embedding)))
+
+
+def test_backfill_sends_only_active_unmodified_seed_chunks(
+    file_sessions: sessionmaker[Session],
+) -> None:
+    with file_sessions() as session:
+        seed_corpus(session)
+        chunks = session.scalars(select(ChunkRow).order_by(ChunkRow.id)).all()
+        revoked, modified, *eligible = chunks
+        session.get(DocumentRow, revoked.document_id).active = False
+        modified.text = "private database content replacing a seed chunk"
+        added = ChunkRow(
+            id="extra-chunk", document_id=modified.document_id,
+            ordinal=10, text="private database content added to a seed document",
+        )
+        session.add(added)
+        expected_texts = [chunk.text for chunk in eligible if chunk.document_id != revoked.document_id]
+        session.commit()
+
+    sent = []
+
+    def embed(request: httpx.Request) -> httpx.Response:
+        texts = json.loads(request.content)["texts"]
+        sent.extend(texts)
+        return _embedding_response([[0.25] * 1024 for _ in texts])
+
+    with _provider(embed) as provider, file_sessions() as session:
+        assert backfill_embeddings(session, provider) == len(expected_texts)
+    assert sent == expected_texts
