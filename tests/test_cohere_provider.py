@@ -7,7 +7,7 @@ import pytest
 from cohere.core.api_error import ApiError
 
 from app.providers.base import InvalidRerankResponse, RerankRateLimited, RerankTimeout
-from app.providers.cohere import CohereProvider
+from app.providers.cohere import CohereProvider, InvalidDocumentEmbeddings
 
 
 class FakeClient:
@@ -51,6 +51,25 @@ def test_query_embeddings_use_search_query() -> None:
     result = CohereProvider(client=client).embed_query("policy")
     assert result == [0.1, 0.2]
     assert client.last_embed["input_type"] == "search_query"
+
+
+@pytest.mark.parametrize("vectors", [
+    None,
+    [],
+    [[0.25] * 1024],
+    [[0.25] * 1024, [0.25] * 1023],
+    *[
+        [[0.25] * 1024, [invalid] + [0.25] * 1023]
+        for invalid in (True, "0.25", None, float("nan"), float("inf"), 1e39)
+    ],
+])
+def test_document_embeddings_reject_any_invalid_vector_in_a_batch(vectors: object) -> None:
+    body = json.dumps({"id": "fixture", "embeddings": {"float": vectors}})
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=body))
+    with httpx.Client(transport=transport) as http_client:
+        client = cohere.ClientV2("fixture-key", httpx_client=http_client)
+        with pytest.raises(InvalidDocumentEmbeddings):
+            CohereProvider(client=client).embed_documents(["policy", "guide"])
 
 
 def test_rerank_maps_scores_and_indexes() -> None:
