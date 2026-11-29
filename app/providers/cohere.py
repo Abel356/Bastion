@@ -15,6 +15,21 @@ from app.providers.base import (
     RerankTimeout,
 )
 
+EMBEDDING_DIMENSION = 1024
+MAX_FLOAT32 = 3.4028234663852886e38
+
+
+class InvalidDocumentEmbeddings(ValueError):
+    """Cohere returned an unusable document embedding batch."""
+
+
+def _raw_json(response: Any) -> Any:
+    http_response = getattr(response, "response", None)
+    if http_response is None:
+        # Cohere 5.20 only exposes the underlying response via this attribute.
+        http_response = response._response
+    return http_response.json()
+
 
 class CohereProvider:
     uses_external_rerank = True
@@ -26,18 +41,35 @@ class CohereProvider:
         self.client = client or cohere.ClientV2(key)
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
-        response = self.client.embed(
-            model=settings.cohere_embed_model,
-            input_type="search_document",
-            texts=texts,
-            embedding_types=["float"],
-            output_dimension=1024,
-            truncate="NONE",
-            request_options={"timeout_in_seconds": 15, "max_retries": 0},
-        )
-        if response.embeddings.float_ is None:
-            raise RuntimeError("Cohere returned no float embeddings")
-        return response.embeddings.float_
+        try:
+            response = self.client.with_raw_response.embed(
+                model=settings.cohere_embed_model,
+                input_type="search_document",
+                texts=texts,
+                embedding_types=["float"],
+                output_dimension=EMBEDDING_DIMENSION,
+                truncate="NONE",
+                request_options={"timeout_in_seconds": 15, "max_retries": 0},
+            )
+            # Validate before the SDK can coerce booleans or strings into numbers.
+            vectors = _raw_json(response)["embeddings"]["float"]
+        except ApiError as exc:
+            if exc.status_code is None or not 200 <= exc.status_code < 300:
+                raise
+            raise InvalidDocumentEmbeddings("Malformed Cohere document embeddings") from exc
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise InvalidDocumentEmbeddings("Malformed Cohere document embeddings") from exc
+        if not isinstance(vectors, list) or len(vectors) != len(texts):
+            raise InvalidDocumentEmbeddings("Cohere returned the wrong number of vectors")
+        for vector in vectors:
+            if not isinstance(vector, list) or len(vector) != EMBEDDING_DIMENSION:
+                raise InvalidDocumentEmbeddings("Cohere document vectors must have 1,024 dimensions")
+            if any(
+                type(value) not in (int, float) or not -MAX_FLOAT32 <= value <= MAX_FLOAT32
+                for value in vector
+            ):
+                raise InvalidDocumentEmbeddings("Cohere document vectors must contain finite numbers")
+        return vectors
 
     def embed_query(self, text: str) -> list[float]:
         response = self.client.embed(
@@ -45,7 +77,7 @@ class CohereProvider:
             input_type="search_query",
             texts=[text],
             embedding_types=["float"],
-            output_dimension=1024,
+            output_dimension=EMBEDDING_DIMENSION,
         )
         if not response.embeddings.float_:
             raise RuntimeError("Cohere returned no query embedding")
@@ -63,13 +95,9 @@ class CohereProvider:
                 request_options={"timeout_in_seconds": 5, "max_retries": 0},
             )
             # The SDK can coerce fractional and boolean indices to integers.
-            http_response = getattr(response, "response", None)
-            if http_response is None:
-                # Cohere 5.20 only exposes the underlying response via this attribute.
-                http_response = response._response
             return [
                 RerankItem(index=item["index"], score=item["relevance_score"])
-                for item in http_response.json()["results"]
+                for item in _raw_json(response)["results"]
             ]
         except httpx.TimeoutException as exc:
             raise RerankTimeout("Cohere rerank timed out") from exc

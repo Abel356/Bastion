@@ -28,18 +28,22 @@ class FakeClient:
 
 
 def test_document_embeddings_use_search_document() -> None:
-    client = FakeClient()
-    result = CohereProvider(client=client).embed_documents(["policy"])
-    assert result == [[0.1, 0.2]]
-    assert client.last_embed["input_type"] == "search_document"
-    assert client.last_embed["texts"] == ["policy"]
-    assert client.last_embed["output_dimension"] == 1024
-    assert client.last_embed["embedding_types"] == ["float"]
-    assert client.last_embed["truncate"] == "NONE"
-    assert client.last_embed["request_options"] == {
-        "timeout_in_seconds": 15,
-        "max_retries": 0,
-    }
+    vector = [0.25] * 1024
+
+    def embed(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v2/embed"
+        body = json.loads(request.content)
+        assert body["input_type"] == "search_document"
+        assert body["texts"] == ["policy"]
+        assert body["output_dimension"] == 1024
+        assert body["embedding_types"] == ["float"]
+        assert body["truncate"] == "NONE"
+        assert request.extensions["timeout"] == {"connect": 15, "read": 15, "write": 15, "pool": 15}
+        return httpx.Response(200, json={"id": "fixture", "embeddings": {"float": [vector]}})
+
+    with httpx.Client(transport=httpx.MockTransport(embed)) as http_client:
+        client = cohere.ClientV2("fixture-key", httpx_client=http_client)
+        assert CohereProvider(client=client).embed_documents(["policy"]) == [vector]
 
 
 def test_query_embeddings_use_search_query() -> None:
