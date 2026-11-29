@@ -5,7 +5,8 @@ from contextlib import contextmanager
 import cohere
 import httpx
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import null, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import embedding_backfill
@@ -34,6 +35,7 @@ def test_backfill_preserves_source_ids_and_skips_completed_chunks(
         sources = session.execute(select(ChunkRow.id, ChunkRow.text).order_by(ChunkRow.id)).all()
         session.execute(update(ChunkRow).where(ChunkRow.id == sources[0].id).values(embedding=existing))
         session.execute(update(ChunkRow).where(ChunkRow.id == sources[1].id).values(embedding=None))
+        session.execute(update(ChunkRow).where(ChunkRow.id == sources[2].id).values(embedding=null()))
         session.commit()
 
     sent = []
@@ -162,3 +164,27 @@ def test_backfill_discards_vectors_for_rows_changed_during_request(
         assert session.get(ChunkRow, ids[0]).embedding == concurrent_embedding
         assert session.get(ChunkRow, ids[1]).embedding is None
         assert session.get(ChunkRow, ids[2]).embedding is None
+
+
+def test_database_failure_rolls_back_only_the_current_batch(
+    file_sessions: sessionmaker[Session],
+) -> None:
+    with file_sessions() as session:
+        seed_corpus(session)
+        ids = session.scalars(select(ChunkRow.id).order_by(ChunkRow.id)).all()
+        session.execute(text(f"""
+            CREATE TRIGGER reject_embedding BEFORE UPDATE ON chunks
+            WHEN OLD.id = (SELECT id FROM chunks ORDER BY id LIMIT 1 OFFSET {BATCH_SIZE + 1})
+            BEGIN SELECT RAISE(ABORT, 'fixture database error'); END
+        """))
+        session.commit()
+
+    def embed(request: httpx.Request) -> httpx.Response:
+        texts = json.loads(request.content)["texts"]
+        return _embedding_response([[0.25] * 1024 for _ in texts])
+
+    with _provider(embed) as provider, file_sessions() as session:
+        with pytest.raises(IntegrityError, match="fixture database error"):
+            backfill_embeddings(session, provider)
+        rows = session.execute(select(ChunkRow.id, ChunkRow.embedding).order_by(ChunkRow.id))
+        assert [chunk_id for chunk_id, vector in rows if vector is not None] == ids[:BATCH_SIZE]
