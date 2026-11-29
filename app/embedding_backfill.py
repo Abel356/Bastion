@@ -1,11 +1,18 @@
+import argparse
+import sys
 from itertools import batched
 
+import httpx
+from cohere.core.api_error import ApiError
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.config import settings
+from app.database import SessionLocal
 from app.ingestion import CORPUS_ROOT, chunk_text, load_manifest, seed_chunk_id
 from app.models import ChunkRow, DocumentRow
-from app.providers.cohere import CohereProvider
+from app.providers.cohere import CohereProvider, InvalidDocumentEmbeddings
 
 BATCH_SIZE = 16
 
@@ -59,3 +66,36 @@ def backfill_embeddings(session: Session, provider: CohereProvider) -> int:
                 )
                 written += result.rowcount
     return written
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(
+        "Fill missing embeddings for Bastion's seeded synthetic corpus using Cohere."
+    ))
+    parser.parse_args(argv)
+    if not settings.cohere_api_key:
+        parser.error("COHERE_API_KEY is required")
+
+    try:
+        with SessionLocal() as session:
+            written = backfill_embeddings(session, CohereProvider())
+    except InvalidDocumentEmbeddings as exc:
+        message = str(exc)
+    except ApiError as exc:
+        message = f"Cohere Embed failed (HTTP {exc.status_code})" if exc.status_code else "Cohere Embed failed"
+    except httpx.RequestError:
+        message = "Could not complete the Cohere Embed request"
+    except SQLAlchemyError:
+        message = "Could not save embeddings. Check DATABASE_URL and initialize the Bastion database"
+    except OSError:
+        message = "Could not read the synthetic corpus. Run from a Bastion source checkout"
+    else:
+        print(f"Stored Cohere embeddings for {written} seeded chunks.")
+        return 0
+
+    print(f"{message}. Completed batches are saved. Retry with the same settings.", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
