@@ -32,6 +32,8 @@ class CohereProvider:
             texts=texts,
             embedding_types=["float"],
             output_dimension=1024,
+            truncate="NONE",
+            request_options={"timeout_in_seconds": 15, "max_retries": 0},
         )
         if response.embeddings.float_ is None:
             raise RuntimeError("Cohere returned no float embeddings")

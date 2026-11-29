@@ -32,6 +32,14 @@ def test_document_embeddings_use_search_document() -> None:
     result = CohereProvider(client=client).embed_documents(["policy"])
     assert result == [[0.1, 0.2]]
     assert client.last_embed["input_type"] == "search_document"
+    assert client.last_embed["texts"] == ["policy"]
+    assert client.last_embed["output_dimension"] == 1024
+    assert client.last_embed["embedding_types"] == ["float"]
+    assert client.last_embed["truncate"] == "NONE"
+    assert client.last_embed["request_options"] == {
+        "timeout_in_seconds": 15,
+        "max_retries": 0,
+    }
 
 
 def test_query_embeddings_use_search_query() -> None:
