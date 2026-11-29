@@ -85,3 +85,24 @@
 - A 390 px Chrome smoke verified cited recovery, employee audit denial, and the rate-limit, timeout, and legacy fallback messages. Security received identical audit events after a file-backed SQLite restart.
 - Pushed 5 buildable commits to `Abel356/Bastion` main, including this handoff. This narrow task supported five checkpoints covering recovery, the Security display, the cited HTTP integration, the authorization failure regression, and the handoff.
 - Live Cohere and PostgreSQL remain unverified. The workstation had no Cohere API key or PostgreSQL runtime.
+
+## November 29, 2026
+
+- Shipped `python -m app.embedding_backfill` for the seeded synthetic corpus.
+  It sends up to 16 active, unchanged seed chunks per `search_document` request
+  and validates the count and all 1,024 dimensions of each returned vector before
+  writing a batch. It keeps source IDs stable and preserves existing embeddings.
+  [Cohere Embed API](https://docs.cohere.com/v2/reference/embed)
+- Verified all 60 chunks across four mocked HTTP batches. SQLite tests exercised
+  resume after HTTP 429 or invalid vectors and full batch rollback on a database
+  write failure. They also verified idempotence, the checked-in text boundary,
+  and concurrent edits while a request was in flight.
+- Passed Ruff, all 119 pytest tests, the Vite production build, the Python wheel
+  build, and the offline evaluation smoke. The 54 focused tests passed on Cohere
+  SDK 5.20.0 with mocked HTTP and were also covered by the full run on 7.3.1.
+- Pushed 11 buildable commits to `Abel356/Bastion` main, including this handoff.
+  The natural checkpoints covered HTTP behavior, response validation,
+  persistence, the command, failure and concurrency tests, and operator docs.
+- Live Cohere and PostgreSQL remain unverified because the workstation had no
+  Cohere API key or PostgreSQL runtime. Operators must keep the configured model
+  fixed across retries. The next task adds model provenance to enforce that.
