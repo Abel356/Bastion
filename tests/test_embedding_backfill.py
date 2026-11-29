@@ -4,9 +4,11 @@ from contextlib import contextmanager
 
 import cohere
 import httpx
+import pytest
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from app import embedding_backfill
 from app.embedding_backfill import BATCH_SIZE, backfill_embeddings
 from app.ingestion import seed_corpus
 from app.models import ChunkRow
@@ -55,3 +57,51 @@ def test_backfill_preserves_source_ids_and_skips_completed_chunks(
                 [index / 100] * 1024 for index in range(1, len(sources))
             ]
     assert sent == [source.text for source in sources[1:]]
+
+
+@pytest.mark.parametrize(("status", "message"), [
+    (200, "must have 1,024 dimensions"),
+    (429, "Cohere Embed failed (HTTP 429)"),
+])
+def test_failed_backfill_batch_can_be_retried_through_command(
+    file_sessions: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    status: int,
+    message: str,
+) -> None:
+    with file_sessions() as session:
+        seed_corpus(session)
+
+    requests = []
+
+    def embed(request: httpx.Request) -> httpx.Response:
+        texts = json.loads(request.content)["texts"]
+        requests.append(texts)
+        vectors = [[0.25] * 1024 for _ in texts]
+        if len(requests) == 2:
+            if status == 429:
+                return httpx.Response(429, json={"message": "private fixture detail"})
+            vectors[-1].pop()
+        return _embedding_response(vectors)
+
+    monkeypatch.setattr(embedding_backfill, "SessionLocal", file_sessions)
+    monkeypatch.setattr(embedding_backfill.settings, "cohere_api_key", "fixture-key")
+    with _provider(embed) as provider:
+        monkeypatch.setattr(embedding_backfill, "CohereProvider", lambda: provider)
+        assert embedding_backfill.main([]) == 1
+        error = capsys.readouterr().err
+        assert message in error
+        assert "private fixture detail" not in error
+        assert len(requests) == 2
+        with file_sessions() as session:
+            chunks = session.scalars(select(ChunkRow).order_by(ChunkRow.id)).all()
+            assert [chunk.text for chunk in chunks if chunk.embedding is not None] == requests[0]
+            remaining = [chunk.text for chunk in chunks if chunk.embedding is None]
+
+        assert embedding_backfill.main([]) == 0
+        assert f"for {len(remaining)} seeded chunks" in capsys.readouterr().out
+        assert requests[2] == requests[1]
+        assert [text for batch in requests[2:] for text in batch] == remaining
+        with file_sessions() as session:
+            assert all(session.scalars(select(ChunkRow.embedding)))
