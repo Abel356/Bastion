@@ -134,3 +134,31 @@ def test_backfill_sends_only_active_unmodified_seed_chunks(
     with _provider(embed) as provider, file_sessions() as session:
         assert backfill_embeddings(session, provider) == len(expected_texts)
     assert sent == expected_texts
+
+
+def test_backfill_discards_vectors_for_rows_changed_during_request(
+    file_sessions: sessionmaker[Session],
+) -> None:
+    with file_sessions() as session:
+        seed_corpus(session)
+        ids = session.scalars(select(ChunkRow.id).order_by(ChunkRow.id)).all()
+    concurrent_embedding = [0.75] * 1024
+    first_request = True
+
+    def embed(request: httpx.Request) -> httpx.Response:
+        nonlocal first_request
+        if first_request:
+            first_request = False
+            with file_sessions.begin() as session:
+                session.get(ChunkRow, ids[0]).embedding = concurrent_embedding
+                session.get(ChunkRow, ids[1]).text = "text changed during the request"
+                revoked = session.get(ChunkRow, ids[2])
+                session.get(DocumentRow, revoked.document_id).active = False
+        texts = json.loads(request.content)["texts"]
+        return _embedding_response([[0.25] * 1024 for _ in texts])
+
+    with _provider(embed) as provider, file_sessions() as session:
+        assert backfill_embeddings(session, provider) == len(ids) - 3
+        assert session.get(ChunkRow, ids[0]).embedding == concurrent_embedding
+        assert session.get(ChunkRow, ids[1]).embedding is None
+        assert session.get(ChunkRow, ids[2]).embedding is None
