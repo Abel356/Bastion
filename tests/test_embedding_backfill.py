@@ -76,9 +76,12 @@ def test_failed_backfill_batch_can_be_retried_through_command(
         seed_corpus(session)
 
     requests = []
+    model = "embed-compatibility-fixture"
 
     def embed(request: httpx.Request) -> httpx.Response:
-        texts = json.loads(request.content)["texts"]
+        body = json.loads(request.content)
+        assert body["model"] == model
+        texts = body["texts"]
         requests.append(texts)
         vectors = [[0.25] * 1024 for _ in texts]
         if len(requests) == 2:
@@ -89,6 +92,7 @@ def test_failed_backfill_batch_can_be_retried_through_command(
 
     monkeypatch.setattr(embedding_backfill, "SessionLocal", file_sessions)
     monkeypatch.setattr(embedding_backfill.settings, "cohere_api_key", "fixture-key")
+    monkeypatch.setattr(embedding_backfill.settings, "cohere_embed_model", model)
     with _provider(embed) as provider:
         monkeypatch.setattr(embedding_backfill, "CohereProvider", lambda: provider)
         assert embedding_backfill.main([]) == 1
@@ -107,6 +111,7 @@ def test_failed_backfill_batch_can_be_retried_through_command(
         assert [text for batch in requests[2:] for text in batch] == remaining
         with file_sessions() as session:
             assert all(session.scalars(select(ChunkRow.embedding)))
+            assert set(session.scalars(select(ChunkRow.embedding_model))) == {model}
 
 
 def test_backfill_sends_only_active_unmodified_seed_chunks(

@@ -29,6 +29,7 @@ def _seeded_chunk_data() -> dict[str, tuple[str, int, str]]:
 
 def backfill_embeddings(session: Session, provider: CohereProvider) -> int:
     """Commit valid batches of missing embeddings for the bundled synthetic corpus."""
+    model = settings.cohere_embed_model
     expected = _seeded_chunk_data()
     missing = ChunkRow.embedding.is_(None)
     if session.get_bind().dialect.name == "sqlite":
@@ -48,7 +49,7 @@ def backfill_embeddings(session: Session, provider: CohereProvider) -> int:
 
     written = 0
     for batch in batched(chunks, BATCH_SIZE):
-        vectors = provider.embed_documents([chunk.text for chunk in batch])
+        vectors = provider.embed_documents([chunk.text for chunk in batch], model=model)
         with session.begin():
             connection = session.connection()
             for chunk, vector in zip(batch, vectors, strict=True):
@@ -62,7 +63,7 @@ def backfill_embeddings(session: Session, provider: CohereProvider) -> int:
                         missing,
                         active,
                     )
-                    .values(embedding=vector)
+                    .values(embedding=vector, embedding_model=model)
                 )
                 written += result.rowcount
     return written

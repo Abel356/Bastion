@@ -40,10 +40,10 @@ class CohereProvider:
             raise ValueError("COHERE_API_KEY is required for the Cohere provider")
         self.client = client or cohere.ClientV2(key)
 
-    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+    def embed_documents(self, texts: list[str], *, model: str | None = None) -> list[list[float]]:
         try:
             response = self.client.with_raw_response.embed(
-                model=settings.cohere_embed_model,
+                model=settings.cohere_embed_model if model is None else model,
                 input_type="search_document",
                 texts=texts,
                 embedding_types=["float"],
