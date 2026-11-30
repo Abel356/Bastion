@@ -106,3 +106,26 @@
 - Live Cohere and PostgreSQL remain unverified because the workstation had no
   Cohere API key or PostgreSQL runtime. Operators must keep the configured model
   fixed across retries. The next task adds model provenance to enforce that.
+
+## November 30, 2026
+
+- Embedding backfill now stores the Cohere request model with each vector in the
+  same transaction. Matching-model runs resume. Missing or conflicting tags on
+  existing seed vectors stop the command before any HTTP request or data write.
+  The command rechecks before saving and discards an in-flight batch if another
+  run has committed a conflicting model.
+- Startup adds the nullable model column to existing databases and preserves
+  legacy vectors. Fresh databases seed synthetic documents before their chunks,
+  so startup succeeds with foreign keys enforced.
+- Passed all 129 pytest tests, Ruff, the Vite production build, the Python wheel
+  build, and the offline governance smoke. All 46 focused tests passed with mocked
+  Cohere HTTP on SDK 5.20.0 and ran in the full suite on 7.3.1.
+- A PostgreSQL 19 and pgvector 0.8.7 smoke through PGlite verified startup, legacy
+  schema upgrade, 60 persisted vectors in four batches, a zero-write rerun, and
+  both preflight refusals. SQLite covered overlapping runs and batch rollback.
+  Live Cohere requests and native PostgreSQL concurrency remain unverified.
+  [PGlite Socket](https://pglite.dev/docs/pglite-socket)
+- Pushed 12 buildable commits to `Abel356/Bastion` main, including this handoff.
+  The task supported 12 checkpoints across schema, model tagging, refusal and
+  concurrency checks, seeding, regression coverage, and operator documentation.
+  The next task wires model-matched pgvector candidates into governed search.

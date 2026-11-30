@@ -1,7 +1,9 @@
-# TODO — November 30, 2026
+# TODO — December 1, 2026
 
-**Record and enforce the Cohere model used for corpus embeddings.** Persist the
-configured model ID with each completed backfill batch. Before making paid calls,
-detect existing vectors with missing or conflicting model provenance and give
-the operator a clear failure message. Verify matching-model resume and refusal
-without writes or HTTP requests for conflicting and legacy vectors.
+**Use model-matched pgvector candidates for governed document search.** When
+PostgreSQL has authorized vectors tagged with the configured Cohere model, embed
+the query once and select up to 20 candidates using SQL authorization and cosine
+distance before scanning and reranking. Keep lexical search for SQLite and for
+requests with no authorized matching vectors. Verify that wrong-model and
+unauthorized rows stay out of the shortlist and that quarantined passages never
+reach Cohere Rerank.
