@@ -10,7 +10,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import database, embedding_backfill
-from app.embedding_backfill import BATCH_SIZE, EmbeddingProvenanceError, backfill_embeddings
+from app.embedding_backfill import (
+    BATCH_SIZE,
+    EmbeddingProvenanceError,
+    backfill_embeddings,
+)
 from app.ingestion import seed_corpus
 from app.models import ChunkRow, DocumentRow
 from app.providers.cohere import CohereProvider
@@ -97,16 +101,18 @@ def test_backfill_preserves_source_ids_and_skips_completed_chunks(
     assert sent == [source.text for source in sources[1:]]
 
 
-@pytest.mark.parametrize(("tag", "message"), [
-    (None, "lack model provenance"),
-    ("", "lack model provenance"),
-    ("embed-different-fixture", "conflict with COHERE_EMBED_MODEL"),
+@pytest.mark.parametrize(("tag", "active", "message"), [
+    (None, True, "lack model provenance"),
+    ("", True, "lack model provenance"),
+    ("embed-different-fixture", True, "conflict with COHERE_EMBED_MODEL"),
+    ("embed-different-fixture", False, "conflict with COHERE_EMBED_MODEL"),
 ])
 def test_command_refuses_incompatible_vectors_before_http_or_writes(
     file_sessions: sessionmaker[Session],
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     tag: str | None,
+    active: bool,
     message: str,
 ) -> None:
     snapshot = select(ChunkRow.id, ChunkRow.embedding, ChunkRow.embedding_model).order_by(ChunkRow.id)
@@ -115,6 +121,7 @@ def test_command_refuses_incompatible_vectors_before_http_or_writes(
         chunk = session.scalar(select(ChunkRow).order_by(ChunkRow.id).limit(1))
         chunk.embedding = [0.5] * 1024
         chunk.embedding_model = tag
+        session.get(DocumentRow, chunk.document_id).active = active
         session.commit()
         original = session.execute(snapshot).all()
 
@@ -197,6 +204,7 @@ def test_backfill_sends_only_active_unmodified_seed_chunks(
         added = ChunkRow(
             id="extra-chunk", document_id=modified.document_id,
             ordinal=10, text="private database content added to a seed document",
+            embedding=[0.75] * 1024, embedding_model="embed-unrelated-fixture",
         )
         session.add(added)
         expected_texts = [chunk.text for chunk in eligible if chunk.document_id != revoked.document_id]
@@ -211,6 +219,9 @@ def test_backfill_sends_only_active_unmodified_seed_chunks(
 
     with _provider(embed) as provider, file_sessions() as session:
         assert backfill_embeddings(session, provider) == len(expected_texts)
+        extra = session.get(ChunkRow, "extra-chunk")
+        assert extra.embedding == [0.75] * 1024
+        assert extra.embedding_model == "embed-unrelated-fixture"
     assert sent == expected_texts
 
 
@@ -268,9 +279,12 @@ def test_overlapping_backfills_with_different_models_cannot_mix_vectors(
         return _embedding_response([[0.25] * 1024 for _ in body["texts"]])
 
     monkeypatch.setattr(embedding_backfill.settings, "cohere_embed_model", "embed-loser-fixture")
-    with _provider(losing_embed) as loser, file_sessions() as session:
-        with pytest.raises(EmbeddingProvenanceError, match="conflict with COHERE_EMBED_MODEL"):
-            backfill_embeddings(session, loser)
+    with (
+        _provider(losing_embed) as loser,
+        file_sessions() as session,
+        pytest.raises(EmbeddingProvenanceError, match="conflict with COHERE_EMBED_MODEL"),
+    ):
+        backfill_embeddings(session, loser)
 
     assert losing_batches == ["embed-loser-fixture"]
     with file_sessions() as session:
