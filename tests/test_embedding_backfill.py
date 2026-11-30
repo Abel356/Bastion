@@ -9,7 +9,7 @@ from sqlalchemy import null, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import embedding_backfill
+from app import database, embedding_backfill
 from app.embedding_backfill import BATCH_SIZE, EmbeddingProvenanceError, backfill_embeddings
 from app.ingestion import seed_corpus
 from app.models import ChunkRow, DocumentRow
@@ -37,6 +37,27 @@ def test_backfill_requires_an_explicit_model_id(
 
     with _provider(embed) as provider, pytest.raises(EmbeddingProvenanceError, match="nonempty model ID"):
         backfill_embeddings(session, provider)
+
+
+def test_schema_upgrade_preserves_the_vector_without_inventing_a_model(
+    file_sessions: sessionmaker[Session],
+) -> None:
+    legacy_vector = [0.5] * 1024
+    with file_sessions() as session:
+        seed_corpus(session)
+        chunk = session.scalar(select(ChunkRow).order_by(ChunkRow.id).limit(1))
+        chunk_id = chunk.id
+        chunk.embedding = legacy_vector
+        session.commit()
+        session.execute(text("ALTER TABLE chunks DROP COLUMN embedding_model"))
+        session.commit()
+
+    database.create_schema()
+    database.create_schema()
+    with file_sessions() as session:
+        chunk = session.get(ChunkRow, chunk_id)
+        assert chunk.embedding == legacy_vector
+        assert chunk.embedding_model is None
 
 
 def test_backfill_preserves_source_ids_and_skips_completed_chunks(
