@@ -244,6 +244,40 @@ def test_backfill_discards_vectors_for_rows_changed_during_request(
         assert session.get(ChunkRow, ids[2]).embedding is None
 
 
+def test_overlapping_backfills_with_different_models_cannot_mix_vectors(
+    file_sessions: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with file_sessions() as session:
+        seed_corpus(session)
+        expected_count = len(session.scalars(select(ChunkRow.id)).all())
+
+    def winning_embed(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        assert body["model"] == "embed-winner-fixture"
+        return _embedding_response([[0.75] * 1024 for _ in body["texts"]])
+
+    losing_batches = []
+
+    def losing_embed(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        losing_batches.append(body["model"])
+        with monkeypatch.context() as winner_settings:
+            winner_settings.setattr(embedding_backfill.settings, "cohere_embed_model", "embed-winner-fixture")
+            with _provider(winning_embed) as winner, file_sessions() as session:
+                assert backfill_embeddings(session, winner) == expected_count
+        return _embedding_response([[0.25] * 1024 for _ in body["texts"]])
+
+    monkeypatch.setattr(embedding_backfill.settings, "cohere_embed_model", "embed-loser-fixture")
+    with _provider(losing_embed) as loser, file_sessions() as session:
+        with pytest.raises(EmbeddingProvenanceError, match="conflict with COHERE_EMBED_MODEL"):
+            backfill_embeddings(session, loser)
+
+    assert losing_batches == ["embed-loser-fixture"]
+    with file_sessions() as session:
+        rows = session.execute(select(ChunkRow.embedding, ChunkRow.embedding_model)).all()
+        assert rows == [([0.75] * 1024, "embed-winner-fixture")] * expected_count
+
+
 def test_database_failure_rolls_back_only_the_current_batch(
     file_sessions: sessionmaker[Session],
 ) -> None:
