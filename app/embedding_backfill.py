@@ -53,8 +53,9 @@ def backfill_embeddings(session: Session, provider: CohereProvider) -> int:
     """Commit valid batches of missing embeddings for the bundled synthetic corpus."""
     model = settings.cohere_embed_model
     expected = _seeded_chunk_data()
+    dialect = session.get_bind().dialect.name
     missing = ChunkRow.embedding.is_(None)
-    if session.get_bind().dialect.name == "sqlite":
+    if dialect == "sqlite":
         missing = or_(missing, func.json_type(ChunkRow.embedding) == "null")
     seeded = ChunkRow.id.in_(expected)
     stored = seeded & ~missing
@@ -73,10 +74,19 @@ def backfill_embeddings(session: Session, provider: CohereProvider) -> int:
     ]
 
     written = 0
-    for batch in batched(chunks, BATCH_SIZE):
+    for batch_number, batch in enumerate(batched(chunks, BATCH_SIZE)):
+        if batch_number:
+            with session.begin():
+                _check_provenance(session, stored, model)
         vectors = provider.embed_documents([chunk.text for chunk in batch], model=model)
         with session.begin():
             connection = session.connection()
+            # Serialize the provenance check and writes without holding a lock during HTTP.
+            if dialect == "sqlite":
+                connection.exec_driver_sql("BEGIN IMMEDIATE")
+            elif dialect == "postgresql":
+                connection.exec_driver_sql("LOCK TABLE chunks IN SHARE ROW EXCLUSIVE MODE")
+            _check_provenance(session, stored, model)
             for chunk, vector in zip(batch, vectors, strict=True):
                 result = connection.execute(
                     update(ChunkRow)

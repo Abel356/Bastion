@@ -159,7 +159,9 @@ def test_backfill_discards_vectors_for_rows_changed_during_request(
         if first_request:
             first_request = False
             with file_sessions.begin() as session:
-                session.get(ChunkRow, ids[0]).embedding = concurrent_embedding
+                completed = session.get(ChunkRow, ids[0])
+                completed.embedding = concurrent_embedding
+                completed.embedding_model = embedding_backfill.settings.cohere_embed_model
                 session.get(ChunkRow, ids[1]).text = "text changed during the request"
                 revoked = session.get(ChunkRow, ids[2])
                 session.get(DocumentRow, revoked.document_id).active = False
