@@ -49,6 +49,7 @@ class ChunkRow(Base):
     embedding: Mapped[list[float] | None] = mapped_column(
         Vector(1024).with_variant(JSON, "sqlite"), nullable=True
     )
+    embedding_model: Mapped[str | None] = mapped_column(Text)
 
 
 class AgentRunRow(Base):

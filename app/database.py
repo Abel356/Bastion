@@ -1,7 +1,7 @@
 from collections.abc import Generator
 from sqlite3 import Connection
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -42,7 +42,13 @@ def create_schema() -> None:
     from app import models  # noqa: F401
 
     with engine.begin() as connection:
+        if connection.dialect.name == "sqlite":
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
         Base.metadata.create_all(connection)
+        columns = inspect(connection).get_columns("chunks")
+        if not any(column["name"] == "embedding_model" for column in columns):
+            if_not_exists = "IF NOT EXISTS " if connection.dialect.name == "postgresql" else ""
+            connection.exec_driver_sql(f"ALTER TABLE chunks ADD COLUMN {if_not_exists}embedding_model TEXT")
         if connection.dialect.name == "sqlite":
             for operation in ("UPDATE", "DELETE"):
                 connection.exec_driver_sql(f"""
