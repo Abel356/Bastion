@@ -312,5 +312,14 @@ def test_database_failure_rolls_back_only_the_current_batch(
     with _provider(embed) as provider, file_sessions() as session:
         with pytest.raises(IntegrityError, match="fixture database error"):
             backfill_embeddings(session, provider)
-        rows = session.execute(select(ChunkRow.id, ChunkRow.embedding).order_by(ChunkRow.id))
-        assert [chunk_id for chunk_id, vector in rows if vector is not None] == ids[:BATCH_SIZE]
+        rows = session.execute(
+            select(ChunkRow.id, ChunkRow.embedding, ChunkRow.embedding_model).order_by(ChunkRow.id)
+        ).all()
+        for index, (chunk_id, vector, model) in enumerate(rows):
+            assert chunk_id == ids[index]
+            if index < BATCH_SIZE:
+                assert vector == [0.25] * 1024
+                assert model == embedding_backfill.settings.cohere_embed_model
+            else:
+                assert vector is None
+                assert model is None
