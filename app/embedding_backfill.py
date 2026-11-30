@@ -7,6 +7,7 @@ from cohere.core.api_error import ApiError
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.config import settings
 from app.database import SessionLocal
@@ -15,6 +16,10 @@ from app.models import ChunkRow, DocumentRow
 from app.providers.cohere import CohereProvider, InvalidDocumentEmbeddings
 
 BATCH_SIZE = 16
+
+
+class EmbeddingProvenanceError(ValueError):
+    """Stored corpus embeddings cannot be used with the configured model."""
 
 
 def _seeded_chunk_data() -> dict[str, tuple[str, int, str]]:
@@ -27,6 +32,23 @@ def _seeded_chunk_data() -> dict[str, tuple[str, int, str]]:
     return expected
 
 
+def _check_provenance(session: Session, stored: ColumnElement[bool], model: str) -> None:
+    tag = ChunkRow.embedding_model
+    conflict = session.execute(
+        select(tag).where(stored, or_(tag.is_(None), tag == "", tag != model)).limit(1)
+    ).first()
+    if conflict is None:
+        return
+    if not conflict.embedding_model:
+        raise EmbeddingProvenanceError(
+            "Existing seeded embeddings lack model provenance. Initialize a clean database before backfilling."
+        )
+    raise EmbeddingProvenanceError(
+        "Existing seeded embeddings conflict with COHERE_EMBED_MODEL. "
+        "Use the original model or initialize a clean database."
+    )
+
+
 def backfill_embeddings(session: Session, provider: CohereProvider) -> int:
     """Commit valid batches of missing embeddings for the bundled synthetic corpus."""
     model = settings.cohere_embed_model
@@ -34,12 +56,15 @@ def backfill_embeddings(session: Session, provider: CohereProvider) -> int:
     missing = ChunkRow.embedding.is_(None)
     if session.get_bind().dialect.name == "sqlite":
         missing = or_(missing, func.json_type(ChunkRow.embedding) == "null")
+    seeded = ChunkRow.id.in_(expected)
+    stored = seeded & ~missing
     active = ChunkRow.document_id.in_(select(DocumentRow.id).where(DocumentRow.active))
 
     with session.begin():
+        _check_provenance(session, stored, model)
         candidates = session.execute(
             select(ChunkRow.id, ChunkRow.document_id, ChunkRow.ordinal, ChunkRow.text)
-            .where(ChunkRow.id.in_(expected), missing, active)
+            .where(seeded, missing, active)
             .order_by(ChunkRow.id)
         ).all()
     chunks = [
@@ -80,6 +105,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with SessionLocal() as session:
             written = backfill_embeddings(session, CohereProvider())
+    except EmbeddingProvenanceError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     except InvalidDocumentEmbeddings as exc:
         message = str(exc)
     except ApiError as exc:

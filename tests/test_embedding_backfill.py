@@ -33,7 +33,9 @@ def test_backfill_preserves_source_ids_and_skips_completed_chunks(
     with file_sessions() as session:
         seed_corpus(session)
         sources = session.execute(select(ChunkRow.id, ChunkRow.text).order_by(ChunkRow.id)).all()
-        session.execute(update(ChunkRow).where(ChunkRow.id == sources[0].id).values(embedding=existing))
+        session.execute(update(ChunkRow).where(ChunkRow.id == sources[0].id).values(
+            embedding=existing, embedding_model=embedding_backfill.settings.cohere_embed_model,
+        ))
         session.execute(update(ChunkRow).where(ChunkRow.id == sources[1].id).values(embedding=None))
         session.execute(update(ChunkRow).where(ChunkRow.id == sources[2].id).values(embedding=null()))
         session.commit()
