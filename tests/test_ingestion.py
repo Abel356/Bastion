@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.ingestion import chunk_text, load_manifest, seed_corpus, seed_personas
@@ -26,6 +26,8 @@ def test_chunk_text_preserves_content() -> None:
 
 
 def test_seed_is_idempotent(session: Session) -> None:
+    session.execute(text("PRAGMA foreign_keys = ON"))
+    assert session.scalar(text("PRAGMA foreign_keys")) == 1
     assert seed_personas(session) == 3
     assert seed_corpus(session) == 60
     assert seed_corpus(session) == 0

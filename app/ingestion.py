@@ -55,6 +55,7 @@ def seed_corpus(session: Session, root: Path = CORPUS_ROOT) -> int:
             clearance=item["clearance"], trust_level=item["trust_level"], content=content
         )
         session.add(document)
+        session.flush()  # Persist the parent before its chunks when foreign keys are enforced.
         for ordinal, text in enumerate(chunk_text(content)):
             session.add(ChunkRow(
                 id=seed_chunk_id(document.id, ordinal), document_id=document.id,
