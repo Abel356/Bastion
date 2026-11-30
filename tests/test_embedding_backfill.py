@@ -63,6 +63,41 @@ def test_backfill_preserves_source_ids_and_skips_completed_chunks(
     assert sent == [source.text for source in sources[1:]]
 
 
+@pytest.mark.parametrize(("tag", "message"), [
+    (None, "lack model provenance"),
+    ("", "lack model provenance"),
+    ("embed-different-fixture", "conflict with COHERE_EMBED_MODEL"),
+])
+def test_command_refuses_incompatible_vectors_before_http_or_writes(
+    file_sessions: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tag: str | None,
+    message: str,
+) -> None:
+    snapshot = select(ChunkRow.id, ChunkRow.embedding, ChunkRow.embedding_model).order_by(ChunkRow.id)
+    with file_sessions() as session:
+        seed_corpus(session)
+        chunk = session.scalar(select(ChunkRow).order_by(ChunkRow.id).limit(1))
+        chunk.embedding = [0.5] * 1024
+        chunk.embedding_model = tag
+        session.commit()
+        original = session.execute(snapshot).all()
+
+    def embed(_: httpx.Request) -> httpx.Response:
+        pytest.fail("The command requested embeddings despite incompatible provenance")
+
+    monkeypatch.setattr(embedding_backfill, "SessionLocal", file_sessions)
+    monkeypatch.setattr(embedding_backfill.settings, "cohere_api_key", "fixture-key")
+    monkeypatch.setattr(embedding_backfill.settings, "cohere_embed_model", "embed-configured-fixture")
+    with _provider(embed) as provider:
+        monkeypatch.setattr(embedding_backfill, "CohereProvider", lambda: provider)
+        assert embedding_backfill.main([]) == 1
+    assert message in capsys.readouterr().err
+    with file_sessions() as session:
+        assert session.execute(snapshot).all() == original
+
+
 @pytest.mark.parametrize(("status", "message"), [
     (200, "must have 1,024 dimensions"),
     (429, "Cohere Embed failed (HTTP 429)"),
