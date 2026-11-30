@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app import embedding_backfill
-from app.embedding_backfill import BATCH_SIZE, backfill_embeddings
+from app.embedding_backfill import BATCH_SIZE, EmbeddingProvenanceError, backfill_embeddings
 from app.ingestion import seed_corpus
 from app.models import ChunkRow, DocumentRow
 from app.providers.cohere import CohereProvider
@@ -24,6 +24,19 @@ def _provider(handler: Callable[[httpx.Request], httpx.Response]) -> Iterator[Co
 
 def _embedding_response(vectors: list[list[float]]) -> httpx.Response:
     return httpx.Response(200, json={"id": "fixture", "embeddings": {"float": vectors}})
+
+
+@pytest.mark.parametrize("model", ["", " ", " embed-v4.0", "embed-v4.0\n"])
+def test_backfill_requires_an_explicit_model_id(
+    session: Session, monkeypatch: pytest.MonkeyPatch, model: str,
+) -> None:
+    monkeypatch.setattr(embedding_backfill.settings, "cohere_embed_model", model)
+
+    def embed(_: httpx.Request) -> httpx.Response:
+        pytest.fail("The command requested embeddings with an invalid model ID")
+
+    with _provider(embed) as provider, pytest.raises(EmbeddingProvenanceError, match="nonempty model ID"):
+        backfill_embeddings(session, provider)
 
 
 def test_backfill_preserves_source_ids_and_skips_completed_chunks(

@@ -52,6 +52,8 @@ def _check_provenance(session: Session, stored: ColumnElement[bool], model: str)
 def backfill_embeddings(session: Session, provider: CohereProvider) -> int:
     """Commit valid batches of missing embeddings for the bundled synthetic corpus."""
     model = settings.cohere_embed_model
+    if not model or model != model.strip():
+        raise EmbeddingProvenanceError("COHERE_EMBED_MODEL must be a nonempty model ID without surrounding whitespace.")
     expected = _seeded_chunk_data()
     dialect = session.get_bind().dialect.name
     missing = ChunkRow.embedding.is_(None)
