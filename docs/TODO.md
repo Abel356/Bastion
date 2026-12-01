@@ -1,9 +1,7 @@
-# TODO — December 1, 2026
+# TODO — December 2, 2026
 
-**Use model-matched pgvector candidates for governed document search.** When
-PostgreSQL has authorized vectors tagged with the configured Cohere model, embed
-the query once and select up to 20 candidates using SQL authorization and cosine
-distance before scanning and reranking. Keep lexical search for SQLite and for
-requests with no authorized matching vectors. Verify that wrong-model and
-unauthorized rows stay out of the shortlist and that quarantined passages never
-reach Cohere Rerank.
+**Enforce stored quarantine labels on direct document reads.** Have the
+governed `read_document` tool block a document marked quarantined before its
+content enters the Chat request, even when the text passes the scanner. Verify
+that an otherwise authorized direct read returns a redacted tool decision and
+that allowed, revoked, and unauthorized reads retain their current behavior.

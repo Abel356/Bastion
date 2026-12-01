@@ -129,3 +129,27 @@
   The task supported 12 checkpoints across schema, model tagging, refusal and
   concurrency checks, seeding, regression coverage, and operator documentation.
   The next task wires model-matched pgvector candidates into governed search.
+
+## December 1, 2026
+
+- Governed PostgreSQL search embeds the query once when the persona has a
+  usable vector tagged with the configured Cohere model. It reapplies document
+  access and model filters when selecting up to 20 candidates by cosine
+  distance. Stored quarantine labels and the scanner block passages before
+  Rerank, which can release up to four sources. SQLite, offline mode, a missing
+  model match, and recoverable Embed failures use lexical candidates. Security
+  sees the candidate order and associated fallback reason.
+  [Cohere Embed API](https://docs.cohere.com/reference/embed) ·
+  [pgvector](https://github.com/pgvector/pgvector)
+- Passed 155 pytest tests on Cohere SDK 7.3.1, including seven integration tests
+  on PostgreSQL 19 with pgvector 0.8.7 through PGlite. The 54 focused tests also
+  passed on SDK 5.20.0. Ruff, the Vite production build, the Python wheel build,
+  and the offline governance smoke passed. Headless Chrome at 390 px verified
+  the Security timeline with current and legacy fixtures.
+- Pushed 17 buildable commits to `Abel356/Bastion` main, including this handoff.
+  The task supported 17 checkpoints across SQL, Embed validation, retrieval and
+  fallback, quarantine, audit, integration tests, and documentation. Live
+  Cohere requests were unavailable because no key was configured. PostgreSQL
+  verification used embedded PostgreSQL, with a simulated revocation during
+  Embed. A native server and concurrent revocation remain unverified.
+- Next, enforce stored quarantine labels on direct document reads.

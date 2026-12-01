@@ -41,8 +41,9 @@ unsafe passages before calling Cohere Rerank and selects up to four for context.
 The Security timeline records the candidate order and counts.
 
 SQLite, offline runs, searches without eligible vectors, and recoverable Embed
-failures use lexical candidates. If Rerank is unavailable, Bastion keeps the
-scanner-cleared candidates in their original order.
+failures use lexical candidates. Rerank timeouts, rate limits, and invalid
+rankings keep the scanner-cleared candidates in their original order. Provider
+authorization errors stop the run.
 
 To run the PostgreSQL retrieval tests, set `BASTION_TEST_POSTGRES_URL` to a test
 database with pgvector and permission to create a schema. The tests roll back
