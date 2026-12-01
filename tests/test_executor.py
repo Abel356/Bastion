@@ -3,9 +3,10 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from threading import Barrier
+from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -13,6 +14,7 @@ from app import database
 from app.governance.executor import execute_tool, search_documents
 from app.governance.tools import ToolCall, ToolName
 from app.ingestion import seed_corpus
+from app.models import ChunkRow
 from app.personas import MAYA
 from app.providers.base import RerankItem
 from app.repositories.actions import (
@@ -48,6 +50,21 @@ def test_search_uses_provider_result_order(session: Session) -> None:
     result = search_documents(session, MAYA, "remote work", reranker)
     texts = [item["text"] for item in result.data["results"]]
     assert texts == list(reversed(reranker.documents))[:4]
+
+
+def test_sqlite_keeps_lexical_search_even_with_model_tagged_vectors(session: Session) -> None:
+    seed_corpus(session)
+    chunk = session.scalar(select(ChunkRow).where(ChunkRow.id == "company-remote-work-1:0"))
+    chunk.embedding = [1.0] * 1024
+    chunk.embedding_model = "fixture-model"
+    session.commit()
+    provider = Mock(embedding_model="fixture-model", wraps=CapturingReranker())
+    provider.embed_query = Mock()
+    result = search_documents(session, MAYA, "remote work", provider)
+    provider.embed_query.assert_not_called()
+    provider.rerank.assert_called_once()
+    assert result.search_counts.candidate_strategy == "lexical"
+    assert result.source_ids
 
 
 def test_search_filters_sensitive_passages_before_rerank(session: Session) -> None:
