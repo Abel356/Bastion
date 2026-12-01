@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from json import loads
 from os import getenv
+from unittest.mock import Mock
 from uuid import uuid4
 
 import cohere
@@ -14,6 +15,7 @@ from app.governance.executor import search_documents
 from app.models import ChunkRow, DocumentRow
 from app.personas import MAYA
 from app.providers.cohere import CohereProvider
+from app.providers.local import LocalProvider
 from app.repositories.documents import (
     has_authorized_vectors,
     retrieve_authorized_vectors,
@@ -110,3 +112,15 @@ def test_vector_search_scans_the_bounded_shortlist_before_cohere_rerank(
     assert result.search_counts.candidate_strategy == "vector"
     assert result.search_counts.authorized_candidate_count == 20
     assert result.search_counts.rerank_candidate_count == 19
+
+
+def test_postgres_without_an_authorized_model_match_skips_embed(postgres_session: Session) -> None:
+    add_passage(postgres_session, "lexical", "Handbook procedure")
+    add_passage(postgres_session, "finance", "Finance handbook", QUERY_VECTOR, department="Finance")
+    add_passage(postgres_session, "wrong", "Unrelated passage", QUERY_VECTOR, model="other-model")
+    provider = Mock(wraps=LocalProvider(), embedding_model=MODEL)
+    result = search_documents(postgres_session, MAYA, "handbook", provider)
+    provider.embed_query.assert_not_called()
+    provider.rerank.assert_called_once_with("handbook", ["Handbook procedure"], 1)
+    assert result.source_ids == ["lexical:0"]
+    assert result.search_counts.candidate_strategy == "lexical"
