@@ -10,6 +10,7 @@ from app.providers.base import (
     ChatResult,
     Citation,
     InvalidRerankResponse,
+    QueryEmbeddingUnavailable,
     RerankItem,
     RerankRateLimited,
     RerankTimeout,
@@ -21,6 +22,10 @@ MAX_FLOAT32 = 3.4028234663852886e38
 
 class InvalidDocumentEmbeddings(ValueError):
     """Cohere returned an unusable document embedding batch."""
+
+
+def _is_float32(value: Any) -> bool:
+    return type(value) in (int, float) and -MAX_FLOAT32 <= value <= MAX_FLOAT32
 
 
 def _raw_json(response: Any) -> Any:
@@ -65,25 +70,35 @@ class CohereProvider:
         for vector in vectors:
             if not isinstance(vector, list) or len(vector) != EMBEDDING_DIMENSION:
                 raise InvalidDocumentEmbeddings("Cohere document vectors must have 1,024 dimensions")
-            if any(
-                type(value) not in (int, float) or not -MAX_FLOAT32 <= value <= MAX_FLOAT32
-                for value in vector
-            ):
+            if not all(_is_float32(value) for value in vector):
                 raise InvalidDocumentEmbeddings("Cohere document vectors must contain finite numbers")
         return vectors
 
     def embed_query(self, text: str) -> list[float]:
-        response = self.client.embed(
-            model=self.embedding_model,
-            input_type="search_query",
-            texts=[text],
-            embedding_types=["float"],
-            output_dimension=EMBEDDING_DIMENSION,
-            request_options={"timeout_in_seconds": 5, "max_retries": 0},
-        )
-        if not response.embeddings.float_:
-            raise RuntimeError("Cohere returned no query embedding")
-        return response.embeddings.float_[0]
+        try:
+            response = self.client.with_raw_response.embed(
+                model=self.embedding_model,
+                input_type="search_query",
+                texts=[text],
+                embedding_types=["float"],
+                output_dimension=EMBEDDING_DIMENSION,
+                request_options={"timeout_in_seconds": 5, "max_retries": 0},
+            )
+            vectors = _raw_json(response)["embeddings"]["float"]
+        except ApiError as exc:
+            if exc.status_code is None or not 200 <= exc.status_code < 300:
+                raise
+            raise QueryEmbeddingUnavailable("Malformed Cohere query embedding") from exc
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise QueryEmbeddingUnavailable("Malformed Cohere query embedding") from exc
+        if not isinstance(vectors, list) or len(vectors) != 1:
+            raise QueryEmbeddingUnavailable("Cohere must return exactly one query vector")
+        vector = vectors[0]
+        if not isinstance(vector, list) or len(vector) != EMBEDDING_DIMENSION:
+            raise QueryEmbeddingUnavailable("Cohere query vectors must have 1,024 dimensions")
+        if not all(_is_float32(value) for value in vector) or not any(vector):
+            raise QueryEmbeddingUnavailable("Cohere query vectors must be finite and nonzero")
+        return vector
 
     def rerank(
         self, query: str, documents: list[str], top_n: int

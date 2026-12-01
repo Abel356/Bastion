@@ -7,6 +7,10 @@ def estimate_input_tokens(messages: list[dict[str, Any]]) -> int:
     return len(str(messages).split())
 
 
+class QueryEmbeddingUnavailable(ValueError):
+    """The provider did not return a usable query vector."""
+
+
 class InvalidRerankResponse(ValueError):
     """The provider returned a ranking that cannot be used."""
 

@@ -13,12 +13,7 @@ from app.providers.cohere import CohereProvider, InvalidDocumentEmbeddings
 
 class FakeClient:
     def __init__(self) -> None:
-        self.last_embed: dict = {}
         self.last_chat: dict = {}
-
-    def embed(self, **kwargs):
-        self.last_embed = kwargs
-        return NS(embeddings=NS(float_=[[0.1, 0.2]]))
 
     def chat(self, **kwargs):
         self.last_chat = kwargs
@@ -48,15 +43,23 @@ def test_document_embeddings_use_search_document() -> None:
 
 
 def test_query_embeddings_use_search_query(monkeypatch: pytest.MonkeyPatch) -> None:
-    client = FakeClient()
+    vector = [0.25] * 1024
+
+    def embed(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v2/embed"
+        assert json.loads(request.content) == {
+            "model": "fixture-model", "input_type": "search_query", "texts": ["policy"],
+            "output_dimension": 1024, "embedding_types": ["float"],
+        }
+        assert request.extensions["timeout"] == {"connect": 5, "read": 5, "write": 5, "pool": 5}
+        return httpx.Response(200, json={"id": "fixture", "embeddings": {"float": [vector]}})
+
     monkeypatch.setattr(settings, "cohere_embed_model", "fixture-model")
-    provider = CohereProvider(client=client)
-    monkeypatch.setattr(settings, "cohere_embed_model", "other-model")
-    result = provider.embed_query("policy")
-    assert result == [0.1, 0.2]
-    assert client.last_embed["input_type"] == "search_query"
-    assert client.last_embed["model"] == provider.embedding_model == "fixture-model"
-    assert client.last_embed["request_options"] == {"timeout_in_seconds": 5, "max_retries": 0}
+    with httpx.Client(transport=httpx.MockTransport(embed)) as http_client:
+        provider = CohereProvider(client=cohere.ClientV2("fixture-key", httpx_client=http_client))
+        monkeypatch.setattr(settings, "cohere_embed_model", "other-model")
+        assert provider.embedding_model == "fixture-model"
+        assert provider.embed_query("policy") == vector
 
 
 @pytest.mark.parametrize("vectors", [
