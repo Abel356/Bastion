@@ -67,6 +67,19 @@ def test_query_embeddings_use_search_query(monkeypatch: pytest.MonkeyPatch) -> N
         assert provider.embed_query("policy") == vector
 
 
+@pytest.mark.parametrize("vectors", [
+    None, [], [[0.25] * 1024] * 2, [[0.25] * 1023], [[0.0] * 1024],
+    *[[[value] + [0.25] * 1023] for value in (True, "0.25", None, float("nan"), float("inf"), 1e39)],
+])
+def test_query_embeddings_reject_unusable_success_vectors(vectors: object) -> None:
+    body = json.dumps({"id": "fixture", "embeddings": {"float": vectors}})
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=body))
+    with httpx.Client(transport=transport) as http_client:
+        provider = CohereProvider(client=cohere.ClientV2("fixture-key", httpx_client=http_client))
+        with pytest.raises(QueryEmbeddingUnavailable):
+            provider.embed_query("policy")
+
+
 @pytest.mark.parametrize(("status", "expected_error"), [
     (None, QueryEmbeddingUnavailable), (408, QueryEmbeddingUnavailable),
     (429, QueryEmbeddingUnavailable), (504, QueryEmbeddingUnavailable),
