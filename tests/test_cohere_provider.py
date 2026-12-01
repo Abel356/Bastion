@@ -6,6 +6,7 @@ import httpx
 import pytest
 from cohere.core.api_error import ApiError
 
+from app.config import settings
 from app.providers.base import InvalidRerankResponse, RerankRateLimited, RerankTimeout
 from app.providers.cohere import CohereProvider, InvalidDocumentEmbeddings
 
@@ -46,11 +47,16 @@ def test_document_embeddings_use_search_document() -> None:
         assert CohereProvider(client=client).embed_documents(["policy"]) == [vector]
 
 
-def test_query_embeddings_use_search_query() -> None:
+def test_query_embeddings_use_search_query(monkeypatch: pytest.MonkeyPatch) -> None:
     client = FakeClient()
-    result = CohereProvider(client=client).embed_query("policy")
+    monkeypatch.setattr(settings, "cohere_embed_model", "fixture-model")
+    provider = CohereProvider(client=client)
+    monkeypatch.setattr(settings, "cohere_embed_model", "other-model")
+    result = provider.embed_query("policy")
     assert result == [0.1, 0.2]
     assert client.last_embed["input_type"] == "search_query"
+    assert client.last_embed["model"] == provider.embedding_model == "fixture-model"
+    assert client.last_embed["request_options"] == {"timeout_in_seconds": 5, "max_retries": 0}
 
 
 @pytest.mark.parametrize("vectors", [

@@ -39,6 +39,7 @@ class CohereProvider:
         if client is None and not key:
             raise ValueError("COHERE_API_KEY is required for the Cohere provider")
         self.client = client or cohere.ClientV2(key)
+        self.embedding_model = settings.cohere_embed_model
 
     def embed_documents(self, texts: list[str], *, model: str | None = None) -> list[list[float]]:
         try:
@@ -73,11 +74,12 @@ class CohereProvider:
 
     def embed_query(self, text: str) -> list[float]:
         response = self.client.embed(
-            model=settings.cohere_embed_model,
+            model=self.embedding_model,
             input_type="search_query",
             texts=[text],
             embedding_types=["float"],
             output_dimension=EMBEDDING_DIMENSION,
+            request_options={"timeout_in_seconds": 5, "max_retries": 0},
         )
         if not response.embeddings.float_:
             raise RuntimeError("Cohere returned no query embedding")
