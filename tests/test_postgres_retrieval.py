@@ -124,3 +124,20 @@ def test_postgres_without_an_authorized_model_match_skips_embed(postgres_session
     provider.rerank.assert_called_once_with("handbook", ["Handbook procedure"], 1)
     assert result.source_ids == ["lexical:0"]
     assert result.search_counts.candidate_strategy == "lexical"
+
+
+def test_vector_shortlist_rechecks_access_after_embedding(postgres_session: Session) -> None:
+    add_passage(postgres_session, "revoked", "Former procedure", QUERY_VECTOR)
+    add_passage(postgres_session, "lexical", "Handbook procedure")
+    provider = Mock(wraps=LocalProvider(), embedding_model=MODEL)
+
+    def revoke_while_embedding(query: str) -> list[float]:
+        postgres_session.get(DocumentRow, "revoked").active = False
+        return QUERY_VECTOR
+
+    provider.embed_query.side_effect = revoke_while_embedding
+    result = search_documents(postgres_session, MAYA, "handbook", provider)
+    provider.embed_query.assert_called_once_with("handbook")
+    provider.rerank.assert_called_once_with("handbook", ["Handbook procedure"], 1)
+    assert result.source_ids == ["lexical:0"]
+    assert result.search_counts.candidate_strategy == "lexical"
