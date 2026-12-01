@@ -30,3 +30,24 @@ or point the command at a newly initialized database. For older vectors with no
 model ID, use a newly initialized database. Both cases stop before sending a
 request. If another run commits conflicting vectors during a request, the pending
 batch is discarded.
+
+## Search with pgvector
+
+Enable the `vector` extension in PostgreSQL before starting Bastion, then backfill
+the corpus with the same `COHERE_EMBED_MODEL` used by the app. When the current
+persona has matching vectors, Bastion embeds the query once and ranks up to 20
+SQL-authorized chunks by cosine distance. Search quarantines stored and detected
+unsafe passages before calling Cohere Rerank and selects up to four for context.
+The Security timeline records the candidate order and counts.
+
+SQLite, offline runs, searches without eligible vectors, and recoverable Embed
+failures use lexical candidates. If Rerank is unavailable, Bastion keeps the
+scanner-cleared candidates in their original order.
+
+To run the PostgreSQL retrieval tests, set `BASTION_TEST_POSTGRES_URL` to a test
+database with pgvector and permission to create a schema. The tests roll back
+their temporary schemas and mock Cohere HTTP requests.
+
+```sh
+python -m pytest tests/test_postgres_retrieval.py
+```
