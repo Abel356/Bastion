@@ -109,6 +109,7 @@ class AgentRuntime:
         }
         if counts := result.search_counts:
             payload.update({
+                "candidate_strategy": counts.candidate_strategy,
                 "authorized_candidate_count": counts.authorized_candidate_count,
                 "rerank_candidate_count": counts.rerank_candidate_count,
                 "context_passage_count": len(result.source_ids),

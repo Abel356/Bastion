@@ -10,10 +10,10 @@ const searchMetrics = [
   ['Selected for context', 'context_passage_count'],
 ] as const
 
-function rerankFallbackMessage(reason: unknown): string {
-  if (reason === 'rate_limited') return 'Used lexical order after Cohere Rerank was rate-limited.'
-  if (reason === 'timeout') return 'Used lexical order after reranking timed out.'
-  return 'Used lexical order after an invalid rerank response.'
+function rerankFallbackMessage(reason: unknown, order: string): string {
+  if (reason === 'rate_limited') return `Used ${order} order after Cohere Rerank was rate-limited.`
+  if (reason === 'timeout') return `Used ${order} order after reranking timed out.`
+  return `Used ${order} order after an invalid rerank response.`
 }
 
 function TimelineEvent({ event }: { event: AuditEvent }) {
@@ -27,14 +27,16 @@ function TimelineEvent({ event }: { event: AuditEvent }) {
   }
 
   const sources = Array.isArray(payload.source_ids) ? payload.source_ids : []
+  const order = payload.candidate_strategy === 'vector' ? 'vector' : 'lexical'
   return <details><summary>Document search</summary>
     <dl className="search-metrics">
+      <div><dt>Candidate order</dt><dd>{order === 'vector' ? 'Vector similarity' : 'Lexical'}</dd></div>
       {searchMetrics.map(([label, key]) => <div key={key}>
         <dt>{label}</dt><dd>{String(payload[key])}</dd>
       </div>)}
       {payload.rerank_fallback === true && <div>
         <dt>Rerank fallback</dt>
-        <dd>{rerankFallbackMessage(payload.rerank_fallback_reason)}</dd>
+        <dd>{rerankFallbackMessage(payload.rerank_fallback_reason, order)}</dd>
       </div>}
       <div><dt>Selected source IDs</dt><dd>{sources.length ? sources.join(', ') : 'None'}</dd></div>
     </dl>

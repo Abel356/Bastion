@@ -16,6 +16,7 @@ class ToolCall(BaseModel):
 
 
 class SearchCounts(BaseModel):
+    candidate_strategy: Literal["lexical", "vector"] = "lexical"
     authorized_candidate_count: int
     rerank_candidate_count: int
     rerank_fallback_reason: Literal["invalid_response", "timeout", "rate_limited"] | None = None

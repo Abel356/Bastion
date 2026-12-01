@@ -128,6 +128,7 @@ def test_sensitive_passages_never_reach_rerank_or_model_context(
     ]
     assert decision == {
         "tool": "search_documents", "status": "completed", "requires_approval": False,
+        "candidate_strategy": "lexical",
         "source_ids": ["company-code-of-conduct-1:0", "company-code-of-conduct-3:0"],
         "authorized_candidate_count": 3, "quarantined_count": 1,
         "rerank_candidate_count": 2, "context_passage_count": 2,

@@ -114,6 +114,7 @@ def test_offline_search_counts_are_visible_to_security(
     [decision] = [event["payload"] for event in timeline.json() if event["event_type"] == "tool_decision"]
     assert decision == {
         "tool": "search_documents", "status": "completed", "requires_approval": False,
+        "candidate_strategy": "lexical",
         "source_ids": selected, "authorized_candidate_count": candidates,
         "quarantined_count": quarantined, "rerank_candidate_count": 0,
         "context_passage_count": len(selected),
@@ -170,6 +171,7 @@ def test_security_sees_rerank_fallback_reason(
     [decision] = [event["payload"] for event in timeline.json() if event["event_type"] == "tool_decision"]
     assert decision == {
         "tool": "search_documents", "status": "completed", "requires_approval": False,
+        "candidate_strategy": "lexical",
         "source_ids": selected, "authorized_candidate_count": 6,
         "quarantined_count": 1, "rerank_candidate_count": 5,
         "context_passage_count": 4, "rerank_fallback": True,
