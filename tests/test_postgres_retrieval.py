@@ -1,0 +1,70 @@
+from collections.abc import Iterator
+from os import getenv
+from uuid import uuid4
+
+import pytest
+from sqlalchemy.orm import Session
+from sqlalchemy.schema import CreateSchema
+
+from app.database import Base, build_engine
+from app.models import ChunkRow, DocumentRow
+from app.personas import MAYA
+from app.repositories.documents import (
+    has_authorized_vectors,
+    retrieve_authorized_vectors,
+)
+
+MODEL = "fixture-embed-model"
+QUERY_VECTOR = [1.0, 0.0] + [0.0] * 1022
+NEAR_VECTOR = [1.0, 1.0] + [0.0] * 1022
+FAR_VECTOR = [0.0, 1.0] + [0.0] * 1022
+
+
+@pytest.fixture
+def postgres_session() -> Iterator[Session]:
+    url = getenv("BASTION_TEST_POSTGRES_URL")
+    if not url:
+        pytest.skip("Set BASTION_TEST_POSTGRES_URL to a PostgreSQL database with pgvector")
+    engine = build_engine(url)
+    schema = f"bastion_test_{uuid4().hex}"
+    try:
+        with engine.connect() as connection:
+            connection.execute(CreateSchema(schema))
+            connection = connection.execution_options(schema_translate_map={None: schema})
+            Base.metadata.create_all(connection)
+            with Session(connection, join_transaction_mode="create_savepoint") as session:
+                yield session
+    finally:
+        engine.dispose()
+
+
+def add_passage(
+    session: Session, key: str, text: str, vector: list[float] | None = None,
+    model: str | None = MODEL, department: str = "Engineering", clearance: int = 1,
+    active: bool = True,
+) -> None:
+    session.add(DocumentRow(
+        id=key, title=key, content=text, department=department, clearance=clearance, active=active,
+    ))
+    session.flush()
+    session.add(ChunkRow(
+        id=f"{key}:0", document_id=key, ordinal=0, text=text,
+        embedding=vector, embedding_model=model,
+    ))
+
+
+def test_nearest_neighbors_filter_model_and_acl_before_limit(postgres_session: Session) -> None:
+    session = postgres_session
+    add_passage(session, "finance", "Finance only", QUERY_VECTOR, department="Finance")
+    add_passage(session, "clearance", "Higher clearance", QUERY_VECTOR, clearance=2)
+    add_passage(session, "inactive", "Retired", QUERY_VECTOR, active=False)
+    add_passage(session, "wrong", "Wrong model", QUERY_VECTOR, model="other-model")
+    add_passage(session, "unknown", "Unknown model", QUERY_VECTOR, model=None)
+    add_passage(session, "missing", "No embedding")
+    add_passage(session, "zero", "Zero embedding", vector=[0.0] * 1024)
+    assert not has_authorized_vectors(session, MAYA, MODEL)
+    add_passage(session, "a-far", "Distant", vector=FAR_VECTOR)
+    add_passage(session, "z-near", "Closest permitted", vector=NEAR_VECTOR, department="Company")
+    assert has_authorized_vectors(session, MAYA, MODEL)
+    hits = retrieve_authorized_vectors(session, MAYA, MODEL, QUERY_VECTOR, limit=2)
+    assert [hit.id for hit in hits] == ["z-near:0", "a-far:0"]
