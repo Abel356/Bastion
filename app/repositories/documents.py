@@ -1,5 +1,5 @@
-from sqlalchemy import Select, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import Select, func, or_, select
+from sqlalchemy.orm import Session, defer
 
 from app.domain.document import DocumentLabel, TrustLevel
 from app.domain.identity import Persona
@@ -36,6 +36,27 @@ def row_to_chunk(chunk: ChunkRow, document: DocumentRow) -> Chunk:
 def list_authorized_chunks(session: Session, persona: Persona) -> list[Chunk]:
     rows = session.execute(authorized_chunk_statement(persona)).all()
     return [row_to_chunk(chunk, document) for chunk, document in rows]
+
+
+def _matching_vectors(persona: Persona, model: str) -> Select:
+    return authorized_chunk_statement(persona).where(
+        ChunkRow.embedding_model == model,
+        ChunkRow.embedding.is_not(None),
+        func.vector_norm(ChunkRow.embedding) > 0,
+    )
+
+
+def retrieve_authorized_vectors(
+    session: Session, persona: Persona, model: str, embedding: list[float], limit: int,
+) -> list[Chunk]:
+    statement = (
+        _matching_vectors(persona, model)
+        .order_by(None)
+        .order_by(ChunkRow.embedding.cosine_distance(embedding), DocumentRow.id, ChunkRow.ordinal, ChunkRow.id)
+        .options(defer(ChunkRow.embedding))
+        .limit(limit)
+    )
+    return [row_to_chunk(chunk, document) for chunk, document in session.execute(statement)]
 
 
 def retrieve_authorized(
