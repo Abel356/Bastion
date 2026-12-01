@@ -1,9 +1,13 @@
+from unittest.mock import Mock
+
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
 from app.models import ChunkRow, DocumentRow
 from app.personas import MAYA
 from app.repositories.documents import (
     authorized_chunk_statement,
+    has_authorized_vectors,
     list_authorized_chunks,
     retrieve_authorized,
 )
@@ -28,6 +32,18 @@ def test_statement_contains_acl_predicates() -> None:
     assert "documents.active" in sql
     assert "documents.clearance" in sql
     assert "documents.department" in sql
+
+
+def test_vector_preflight_checks_authorized_model_without_loading_passages() -> None:
+    session = Mock(spec=Session)
+    session.scalar.return_value = False
+    assert not has_authorized_vectors(session, MAYA, "configured-model")
+    statement = session.scalar.call_args.args[0].compile(dialect=postgresql.dialect())
+    sql = str(statement)
+    assert "EXISTS (SELECT chunks.id" in sql
+    assert "chunks.text" not in sql and "ORDER BY" not in sql
+    assert all(column in sql for column in ("active", "clearance", "department", "embedding_model"))
+    assert "configured-model" in statement.params.values()
 
 
 def test_sql_filters_before_candidates(session: Session) -> None:

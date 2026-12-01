@@ -46,6 +46,11 @@ def _matching_vectors(persona: Persona, model: str) -> Select:
     )
 
 
+def has_authorized_vectors(session: Session, persona: Persona, model: str) -> bool:
+    matching = _matching_vectors(persona, model).with_only_columns(ChunkRow.id).order_by(None)
+    return bool(session.scalar(select(matching.exists())))
+
+
 def retrieve_authorized_vectors(
     session: Session, persona: Persona, model: str, embedding: list[float], limit: int,
 ) -> list[Chunk]:
