@@ -95,11 +95,10 @@ def search_documents(
     safe_chunks = []
     blocked_ids = []
     for chunk in chunks:
-        scan = scan_untrusted(chunk.text)
-        if scan.safe:
-            safe_chunks.append(chunk)
-        else:
+        if chunk.label.trust_level is TrustLevel.QUARANTINED or not scan_untrusted(chunk.text).safe:
             blocked_ids.append(chunk.id)
+        else:
+            safe_chunks.append(chunk)
     selected_chunks = safe_chunks[:CONTEXT_PASSAGE_LIMIT]
     rerank_fallback_reason = None
     if reranker is not None:
