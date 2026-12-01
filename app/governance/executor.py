@@ -19,14 +19,20 @@ from app.models import DocumentRow
 from app.providers.base import (
     InvalidRerankResponse,
     ModelProvider,
+    QueryEmbeddingUnavailable,
     RerankRateLimited,
     RerankTimeout,
 )
 from app.repositories.actions import create_pending_action
-from app.repositories.documents import retrieve_authorized
-from app.retrieval import lexical_score, rerank_chunks
+from app.repositories.documents import (
+    has_authorized_vectors,
+    retrieve_authorized,
+    retrieve_authorized_vectors,
+)
+from app.retrieval import Chunk, lexical_score, rerank_chunks
 
-RERANK_CANDIDATE_LIMIT = 6
+LEXICAL_CANDIDATE_LIMIT = 6
+VECTOR_CANDIDATE_LIMIT = 20
 CONTEXT_PASSAGE_LIMIT = 4
 
 
@@ -62,14 +68,30 @@ def execute_tool(
     )
 
 
+def _vector_candidates(
+    session: Session, persona: Persona, query: str, provider: ModelProvider | None,
+) -> list[Chunk]:
+    if provider is None or session.get_bind().dialect.name != "postgresql":
+        return []
+    model = getattr(provider, "embedding_model", None)
+    if not isinstance(model, str) or not model.strip() or not has_authorized_vectors(session, persona, model):
+        return []
+    try:
+        embedding = provider.embed_query(query)
+    except QueryEmbeddingUnavailable:
+        return []
+    return retrieve_authorized_vectors(session, persona, model, embedding, VECTOR_CANDIDATE_LIMIT)
+
+
 def search_documents(
     session: Session, persona: Persona, query: str,
     reranker: ModelProvider | None = None,
 ) -> ToolResult:
-    ranked = retrieve_authorized(
-        session, persona, query, limit=RERANK_CANDIDATE_LIMIT
-    )
-    chunks = [chunk for chunk in ranked if lexical_score(query, chunk) > 0]
+    chunks = _vector_candidates(session, persona, query, reranker)
+    candidate_strategy = "vector" if chunks else "lexical"
+    if not chunks:
+        ranked = retrieve_authorized(session, persona, query, limit=LEXICAL_CANDIDATE_LIMIT)
+        chunks = [chunk for chunk in ranked if lexical_score(query, chunk) > 0]
     safe_chunks = []
     blocked_ids = []
     for chunk in chunks:
@@ -103,6 +125,7 @@ def search_documents(
         source_ids=[chunk.id for chunk in selected_chunks],
         trust_level="untrusted",
         search_counts=SearchCounts(
+            candidate_strategy=candidate_strategy,
             authorized_candidate_count=len(chunks),
             rerank_candidate_count=len(safe_chunks) if reranker is not None else 0,
             rerank_fallback_reason=rerank_fallback_reason,
