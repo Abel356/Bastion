@@ -8,7 +8,7 @@ def estimate_input_tokens(messages: list[dict[str, Any]]) -> int:
 
 
 class QueryEmbeddingUnavailable(ValueError):
-    """The provider did not return a usable query vector."""
+    """Query embedding failed in a way that permits lexical search."""
 
 
 class InvalidRerankResponse(ValueError):

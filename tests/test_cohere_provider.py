@@ -7,7 +7,12 @@ import pytest
 from cohere.core.api_error import ApiError
 
 from app.config import settings
-from app.providers.base import InvalidRerankResponse, RerankRateLimited, RerankTimeout
+from app.providers.base import (
+    InvalidRerankResponse,
+    QueryEmbeddingUnavailable,
+    RerankRateLimited,
+    RerankTimeout,
+)
 from app.providers.cohere import CohereProvider, InvalidDocumentEmbeddings
 
 
@@ -60,6 +65,27 @@ def test_query_embeddings_use_search_query(monkeypatch: pytest.MonkeyPatch) -> N
         monkeypatch.setattr(settings, "cohere_embed_model", "other-model")
         assert provider.embedding_model == "fixture-model"
         assert provider.embed_query("policy") == vector
+
+
+@pytest.mark.parametrize(("status", "expected_error"), [
+    (None, QueryEmbeddingUnavailable), (408, QueryEmbeddingUnavailable),
+    (429, QueryEmbeddingUnavailable), (504, QueryEmbeddingUnavailable),
+    (401, ApiError), (403, ApiError),
+])
+def test_query_embedding_errors_do_not_retry(status: int | None, expected_error: type) -> None:
+    attempts = []
+
+    def embed(request: httpx.Request) -> httpx.Response:
+        attempts.append(request)
+        if status is None:
+            raise httpx.ReadTimeout("fixture timeout", request=request)
+        return httpx.Response(status, headers={"Retry-After": "60"}, json={"message": "fixture"})
+
+    with httpx.Client(transport=httpx.MockTransport(embed)) as http_client:
+        provider = CohereProvider(client=cohere.ClientV2("fixture-key", httpx_client=http_client))
+        with pytest.raises(expected_error):
+            provider.embed_query("policy")
+    assert len(attempts) == 1
 
 
 @pytest.mark.parametrize("vectors", [

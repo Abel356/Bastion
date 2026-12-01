@@ -85,7 +85,11 @@ class CohereProvider:
                 request_options={"timeout_in_seconds": 5, "max_retries": 0},
             )
             vectors = _raw_json(response)["embeddings"]["float"]
+        except httpx.TimeoutException as exc:
+            raise QueryEmbeddingUnavailable("Cohere query embedding timed out") from exc
         except ApiError as exc:
+            if exc.status_code in (408, 429, 504):
+                raise QueryEmbeddingUnavailable("Cohere query embedding unavailable") from exc
             if exc.status_code is None or not 200 <= exc.status_code < 300:
                 raise
             raise QueryEmbeddingUnavailable("Malformed Cohere query embedding") from exc
