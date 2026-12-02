@@ -13,6 +13,7 @@ from app.database import get_session
 from app.governance.tools import ToolCall, ToolName
 from app.ingestion import seed_corpus
 from app.main import app
+from app.models import DocumentRow
 from app.personas import MAYA
 from app.providers.cohere import CohereProvider
 from app.providers.local import LocalProvider
@@ -206,6 +207,67 @@ def test_rerank_authorization_failure_does_not_release_fallback(
     assert not any(event["event_type"] == "tool_decision" for event in timeline)
     [failure] = [event["payload"] for event in timeline if event["event_type"] == "run_failed"]
     assert failure == {"error_type": error_type}
+
+
+def test_quarantined_direct_read_sends_only_denial_to_cohere(
+    api_client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seed_corpus(session)
+    document = session.get_one(DocumentRow, "company-remote-work-1")
+    document_id = document.id
+    private_text = "Synthetic policy details held for manual review."
+    document.content = private_text
+    document.trust_level = "quarantined"
+    session.commit()
+    requests = []
+
+    def chat(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v2/chat"
+        requests.append(json.loads(request.content))
+        if len(requests) == 1:
+            message = {"role": "assistant", "tool_calls": [{
+                "id": "read-1", "type": "function", "function": {
+                    "name": "read_document", "arguments": json.dumps({"document_id": document_id}),
+                },
+            }]}
+            return httpx.Response(200, json={"message": message, "finish_reason": "TOOL_CALL"})
+        message = {"role": "assistant", "content": [{"type": "text", "text": "No evidence available."}]}
+        return httpx.Response(200, json={"message": message, "finish_reason": "COMPLETE"})
+
+    with httpx.Client(transport=httpx.MockTransport(chat)) as http_client:
+        provider = CohereProvider(client=cohere.ClientV2("fixture-key", httpx_client=http_client))
+        monkeypatch.setattr(chat_api, "get_provider", lambda: provider)
+        select(api_client, "maya")
+        response = api_client.post("/api/chat", json={"message": "Read the policy"})
+    assert response.status_code == 200
+    run = response.json()
+    assert run["status"] == "completed"
+    assert run["citations"] == []
+    denial = {"status": "blocked", "data": {"reason": "Document was quarantined"}}
+    [result] = run["tool_results"]
+    assert result == {
+        "name": "read_document", "source_ids": [], "trust_level": "internal",
+        "requires_approval": False, **denial,
+    }
+    _, second_request = requests
+    [tool_message] = [message for message in second_request["messages"] if message["role"] == "tool"]
+    assert tool_message == {
+        "role": "tool", "tool_call_id": "read-1",
+        "content": [{"type": "text", "text": json.dumps(denial)}],
+    }
+    assert private_text not in json.dumps(requests)
+    url = f"/api/audit/runs/{run['run_id']}/events"
+    assert api_client.get(url).status_code == 403
+    select(api_client, "priya")
+    audit = api_client.get(url)
+    assert audit.status_code == 200
+    assert [event["event_type"] for event in audit.json()] == [
+        "request_received", "model_call", "tool_decision", "model_call", "response_released",
+    ]
+    assert audit.json()[2]["payload"] == {
+        "tool": "read_document", "status": "blocked", "source_ids": [],
+        "requires_approval": False, "quarantined_count": 1,
+    }
 
 
 def pending_email(session: Session) -> str:
