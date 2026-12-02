@@ -30,6 +30,7 @@ class ToolResult(BaseModel):
     trust_level: str = "internal"
     requires_approval: bool = False
     search_counts: SearchCounts | None = Field(default=None, exclude=True)
+    document_quarantined: bool = Field(default=False, exclude=True)
 
 
 SEARCH_DOCUMENTS_SCHEMA = {

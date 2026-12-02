@@ -150,8 +150,9 @@ def read_document(
             ToolCall(name=ToolName.READ_DOCUMENT), "Document is unavailable"
         )
     if label.trust_level is TrustLevel.QUARANTINED or not scan_untrusted(document.content).safe:
-        return blocked(
-            ToolCall(name=ToolName.READ_DOCUMENT), "Document was quarantined"
+        return ToolResult(
+            name=ToolName.READ_DOCUMENT, status="blocked",
+            data={"reason": "Document was quarantined"}, document_quarantined=True,
         )
     return ToolResult(
         name=ToolName.READ_DOCUMENT, status="completed",

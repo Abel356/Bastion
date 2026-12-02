@@ -105,7 +105,9 @@ class AgentRuntime:
             "status": result.status,
             "source_ids": result.source_ids,
             "requires_approval": result.requires_approval,
-            "quarantined_count": len(result.data.get("quarantined_ids", [])),
+            "quarantined_count": (
+                len(result.data.get("quarantined_ids", [])) + int(result.document_quarantined)
+            ),
         }
         if counts := result.search_counts:
             payload.update({
