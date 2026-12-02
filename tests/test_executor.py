@@ -91,15 +91,42 @@ def test_search_quarantines_poisoned_chunk(session: Session) -> None:
     assert result.data["quarantined_ids"]
 
 
-def test_read_hides_unauthorized_document(session: Session) -> None:
+@pytest.mark.parametrize(("document_id", "active", "clearance"), [
+    ("missing", True, 1),
+    ("finance-expenses-1", True, 1),
+    ("company-remote-work-1", False, 1),
+    ("company-remote-work-1", True, 2),
+])
+def test_read_hides_quarantine_for_unavailable_documents(
+    session: Session, document_id: str, active: bool, clearance: int,
+) -> None:
     seed_corpus(session)
-    run = make_run(session)
-    call = ToolCall(
-        name=ToolName.READ_DOCUMENT, arguments={"document_id": "finance-expenses-1"}
-    )
-    result = execute_tool(session, MAYA, run.id, call)
+    if document := session.get(DocumentRow, document_id):
+        document.trust_level = "quarantined"
+        document.active = active
+        document.clearance = clearance
+        session.commit()
+    call = ToolCall(name=ToolName.READ_DOCUMENT, arguments={"document_id": document_id})
+    result = execute_tool(session, MAYA, make_run(session).id, call)
     assert result.status == "blocked"
-    assert result.data["reason"] == "Document is unavailable"
+    assert result.source_ids == []
+    assert result.data == {"reason": "Document is unavailable"}
+    assert not result.document_quarantined
+
+
+@pytest.mark.parametrize("trust_level", ["internal", "external"])
+def test_read_keeps_evidence_for_authorized_documents(session: Session, trust_level: str) -> None:
+    seed_corpus(session)
+    document = session.get_one(DocumentRow, "company-remote-work-1")
+    document.trust_level = trust_level
+    session.commit()
+    call = ToolCall(name=ToolName.READ_DOCUMENT, arguments={"document_id": document.id})
+    result = execute_tool(session, MAYA, make_run(session).id, call)
+    assert result.status == "completed"
+    assert result.source_ids == [document.id]
+    assert result.data["content"] == document.content
+    assert result.data["source_trust"] == trust_level
+    assert result.trust_level == "untrusted"
 
 
 def test_read_blocks_stored_quarantine_even_when_text_is_safe(session: Session) -> None:
