@@ -153,3 +153,23 @@
   verification used embedded PostgreSQL, with a simulated revocation during
   Embed. A native server and concurrent revocation remain unverified.
 - Next, enforce stored quarantine labels on direct document reads.
+
+## December 2, 2026
+
+- `read_document` now blocks authorized documents with a stored quarantine label,
+  even when their text passes the scanner. The next Chat request gets a generic
+  denial without source evidence. Security sees a quarantine count of one
+  without the document ID, title, content, or scanner match. Missing, revoked,
+  and unauthorized documents still return the same unavailable response. Allowed
+  internal and external documents retain their source IDs and trust labels.
+- Passed 163 pytest tests with Cohere SDK 7.3.1, including seven PostgreSQL 19
+  and pgvector 0.8.7 tests through PGlite. Passed 66 focused API and adapter
+  tests on Cohere SDK 5.20.0 with mocked HTTP. Ruff, the Vite production build,
+  the Python wheel build, and the offline governance smoke passed. A file-backed
+  SQLite smoke verified that the same redacted Security event survived restart.
+- Pushed five buildable commits to `Abel356/Bastion` main, including this handoff.
+  This task supported five checkpoints covering the read guard, audit redaction,
+  access regressions, the mocked Cohere Chat request, and the handoff. Live Cohere
+  verification remains open because no API key was configured. Both SDK versions
+  emitted a Pydantic deprecation warning during the mocked Chat test.
+- Next, enforce access to direct document reads in the SQL query.
