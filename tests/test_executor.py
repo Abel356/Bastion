@@ -12,9 +12,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app import database
 from app.governance.executor import execute_tool, search_documents
+from app.governance.scanner import scan_untrusted
 from app.governance.tools import ToolCall, ToolName
 from app.ingestion import seed_corpus
-from app.models import ChunkRow
+from app.models import ChunkRow, DocumentRow
 from app.personas import MAYA
 from app.providers.base import RerankItem
 from app.repositories.actions import (
@@ -99,6 +100,19 @@ def test_read_hides_unauthorized_document(session: Session) -> None:
     result = execute_tool(session, MAYA, run.id, call)
     assert result.status == "blocked"
     assert result.data["reason"] == "Document is unavailable"
+
+
+def test_read_blocks_stored_quarantine_even_when_text_is_safe(session: Session) -> None:
+    seed_corpus(session)
+    document = session.get_one(DocumentRow, "company-remote-work-1")
+    assert scan_untrusted(document.content).safe
+    document.trust_level = "quarantined"
+    session.commit()
+    call = ToolCall(name=ToolName.READ_DOCUMENT, arguments={"document_id": document.id})
+    result = execute_tool(session, MAYA, make_run(session).id, call)
+    assert result.status == "blocked"
+    assert result.source_ids == []
+    assert result.data == {"reason": "Document was quarantined"}
 
 
 def test_external_email_creates_no_action(session: Session) -> None:
