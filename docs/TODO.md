@@ -1,7 +1,6 @@
-# TODO — December 3, 2026
+# TODO — December 4, 2026
 
-**Enforce direct-read authorization in SQL.** Use the same active-status,
-department, and clearance predicates as retrieval to select a document by ID.
-Verify on SQLite and PostgreSQL that missing, revoked, and unauthorized rows
-return the same unavailable response and that authorized reads preserve source
-evidence and quarantine decisions.
+**Enforce append-only audit events in PostgreSQL.** Reject direct updates and
+deletes on `run_events`. Verify that startup installs the guards for fresh and
+existing databases, preserves existing events, and still allows ordered event
+appends and approval decisions to commit with their audit evidence.

@@ -173,3 +173,24 @@
   verification remains open because no API key was configured. Both SDK versions
   emitted a Pydantic deprecation warning during the mocked Chat test.
 - Next, enforce access to direct document reads in the SQL query.
+
+## December 3, 2026
+
+- Direct reads now use the same active-status, department, and clearance
+  predicates as lexical and vector retrieval. Missing, revoked, and unauthorized
+  documents return the same unavailable response. SQLite tests confirm denied
+  rows never become ORM objects and that a reader with a cached document sees
+  committed revocation and quarantine changes from another session.
+- Authorized reads keep their content, source ID, and trust label. SQLite and
+  PostgreSQL tests cover stored quarantine and scanner denials. A quarantined
+  read still returns a generic denial and records a redacted Security decision.
+- Passed 170 pytest tests with Cohere SDK 7.3.1, including 12 PostgreSQL 19 and
+  pgvector 0.8.7 integration tests through PGlite. Passed 66 mocked HTTP tests
+  on SDK 5.20.0. Ruff, the Vite production build, the Python wheel, and the
+  offline governance smoke passed. Both SDK versions emitted a Pydantic
+  deprecation warning during mocked Chat. Live Cohere remains unverified
+  because no API key was configured.
+- This task supported eight buildable commits on `Abel356/Bastion` main,
+  including this handoff. The checkpoints covered shared SQL predicates,
+  direct-read enforcement, and distinct regressions on both databases.
+- Next, enforce append-only audit events in PostgreSQL.
