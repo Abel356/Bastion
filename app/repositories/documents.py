@@ -1,4 +1,4 @@
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.orm import Session, defer
 
 from app.domain.document import DocumentLabel, TrustLevel
@@ -7,19 +7,24 @@ from app.models import ChunkRow, DocumentRow
 from app.retrieval import Chunk, retrieve
 
 
-def authorized_chunk_statement(persona: Persona) -> Select:
-    departments = tuple(persona.departments)
-    statement = select(ChunkRow, DocumentRow).join(
-        DocumentRow, ChunkRow.document_id == DocumentRow.id
-    )
-    return statement.where(
+def _document_access_predicates(persona: Persona) -> tuple[ColumnElement[bool], ...]:
+    return (
         DocumentRow.active.is_(True),
         DocumentRow.clearance <= persona.clearance,
         or_(
             DocumentRow.department == "Company",
-            DocumentRow.department.in_(departments),
+            DocumentRow.department.in_(tuple(persona.departments)),
         ),
-    ).order_by(DocumentRow.id, ChunkRow.ordinal)
+    )
+
+
+def authorized_chunk_statement(persona: Persona) -> Select:
+    statement = select(ChunkRow, DocumentRow).join(
+        DocumentRow, ChunkRow.document_id == DocumentRow.id
+    )
+    return statement.where(*_document_access_predicates(persona)).order_by(
+        DocumentRow.id, ChunkRow.ordinal
+    )
 
 
 def row_to_chunk(chunk: ChunkRow, document: DocumentRow) -> Chunk:
