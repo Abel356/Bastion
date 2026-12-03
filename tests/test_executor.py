@@ -6,7 +6,7 @@ from threading import Barrier
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import event, select, text
+from sqlalchemy import event, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -150,6 +150,31 @@ def test_read_blocks_stored_quarantine_even_when_text_is_safe(session: Session) 
     assert result.status == "blocked"
     assert result.source_ids == []
     assert result.data == {"reason": "Document was quarantined"}
+
+
+@pytest.mark.parametrize(("change", "reason", "quarantined"), [
+    ({"active": False}, "Document is unavailable", False),
+    ({"trust_level": "quarantined"}, "Document was quarantined", True),
+])
+def test_read_checks_committed_policy_changes_with_a_cached_document(
+    file_sessions: sessionmaker[Session], change: dict[str, str | bool],
+    reason: str, quarantined: bool,
+) -> None:
+    document_id = "company-remote-work-1"
+    call = ToolCall(name=ToolName.READ_DOCUMENT, arguments={"document_id": document_id})
+    with file_sessions(expire_on_commit=False) as reader:
+        seed_corpus(reader)
+        run_id = make_run(reader).id
+        cached = reader.get_one(DocumentRow, document_id)
+        reader.commit()
+        with file_sessions.begin() as writer:
+            writer.execute(update(DocumentRow).where(DocumentRow.id == document_id).values(**change))
+        assert cached.active and cached.trust_level == "internal"
+        result = execute_tool(reader, MAYA, run_id, call)
+    assert result.status == "blocked"
+    assert not result.source_ids
+    assert result.data == {"reason": reason}
+    assert result.document_quarantined is quarantined
 
 
 def test_external_email_creates_no_action(session: Session) -> None:
