@@ -6,7 +6,7 @@ from threading import Barrier
 from unittest.mock import Mock
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import event, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -97,7 +97,7 @@ def test_search_quarantines_poisoned_chunk(session: Session) -> None:
     ("company-remote-work-1", False, 1),
     ("company-remote-work-1", True, 2),
 ])
-def test_read_hides_quarantine_for_unavailable_documents(
+def test_read_denies_unavailable_documents_without_materializing_them(
     session: Session, document_id: str, active: bool, clearance: int,
 ) -> None:
     seed_corpus(session)
@@ -107,7 +107,17 @@ def test_read_hides_quarantine_for_unavailable_documents(
         document.clearance = clearance
         session.commit()
     call = ToolCall(name=ToolName.READ_DOCUMENT, arguments={"document_id": document_id})
-    result = execute_tool(session, MAYA, make_run(session).id, call)
+    run_id = make_run(session).id
+    session.expunge_all()
+    loaded_documents = []
+
+    @event.listens_for(session, "loaded_as_persistent")
+    def track_document_load(_: Session, instance: object) -> None:
+        if isinstance(instance, DocumentRow):
+            loaded_documents.append(instance)
+
+    result = execute_tool(session, MAYA, run_id, call)
+    assert not loaded_documents
     assert result.status == "blocked"
     assert result.source_ids == []
     assert result.data == {"reason": "Document is unavailable"}
