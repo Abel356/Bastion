@@ -13,7 +13,7 @@ from sqlalchemy.schema import CreateSchema
 
 from app.api import chat as chat_api
 from app.database import Base, build_engine, get_session
-from app.governance.executor import search_documents
+from app.governance.executor import read_document, search_documents
 from app.main import app
 from app.models import ChunkRow, DocumentRow
 from app.personas import MAYA
@@ -62,6 +62,19 @@ def add_passage(
         id=f"{key}:0", document_id=key, ordinal=0, text=text,
         embedding=vector, embedding_model=model,
     ))
+
+
+def test_direct_read_hides_missing_and_inaccessible_postgres_documents(postgres_session: Session) -> None:
+    add_passage(postgres_session, "finance", "Finance only", department="Finance", trust_level="quarantined")
+    add_passage(postgres_session, "clearance", "Higher clearance", clearance=2, trust_level="quarantined")
+    add_passage(postgres_session, "revoked", "Former procedure", active=False, trust_level="quarantined")
+
+    for document_id in ("missing", "finance", "clearance", "revoked"):
+        result = read_document(postgres_session, MAYA, document_id)
+        assert result.status == "blocked"
+        assert result.data == {"reason": "Document is unavailable"}
+        assert not result.source_ids
+        assert not result.document_quarantined
 
 
 def test_nearest_neighbors_filter_model_and_acl_before_limit(postgres_session: Session) -> None:
