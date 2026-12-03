@@ -27,6 +27,15 @@ def authorized_chunk_statement(persona: Persona) -> Select:
     )
 
 
+def get_authorized_document(session: Session, persona: Persona, document_id: str) -> DocumentRow | None:
+    statement = (
+        select(DocumentRow)
+        .where(DocumentRow.id == document_id, *_document_access_predicates(persona))
+        .execution_options(populate_existing=True)
+    )
+    return session.scalars(statement).one_or_none()
+
+
 def row_to_chunk(chunk: ChunkRow, document: DocumentRow) -> Chunk:
     label = DocumentLabel(
         id=document.id,

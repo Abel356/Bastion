@@ -3,9 +3,8 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
-from app.domain.document import DocumentLabel, TrustLevel
+from app.domain.document import TrustLevel
 from app.domain.identity import Persona
-from app.domain.policy import can_read
 from app.governance.policy import PolicyStatus, decide_tool
 from app.governance.scanner import scan_untrusted
 from app.governance.tools import (
@@ -15,7 +14,6 @@ from app.governance.tools import (
     ToolName,
     ToolResult,
 )
-from app.models import DocumentRow
 from app.providers.base import (
     InvalidRerankResponse,
     ModelProvider,
@@ -25,6 +23,7 @@ from app.providers.base import (
 )
 from app.repositories.actions import create_pending_action
 from app.repositories.documents import (
+    get_authorized_document,
     has_authorized_vectors,
     retrieve_authorized,
     retrieve_authorized_vectors,
@@ -135,21 +134,13 @@ def search_documents(
 def read_document(
     session: Session, persona: Persona, document_id: str
 ) -> ToolResult:
-    document = session.get(DocumentRow, document_id)
+    document = get_authorized_document(session, persona, document_id)
     if document is None:
         return blocked(
             ToolCall(name=ToolName.READ_DOCUMENT), "Document is unavailable"
         )
-    label = DocumentLabel(
-        id=document.id, department=document.department,
-        clearance=document.clearance,
-        trust_level=TrustLevel(document.trust_level), active=document.active
-    )
-    if not can_read(persona, label):
-        return blocked(
-            ToolCall(name=ToolName.READ_DOCUMENT), "Document is unavailable"
-        )
-    if label.trust_level is TrustLevel.QUARANTINED or not scan_untrusted(document.content).safe:
+    trust_level = TrustLevel(document.trust_level)
+    if trust_level is TrustLevel.QUARANTINED or not scan_untrusted(document.content).safe:
         return ToolResult(
             name=ToolName.READ_DOCUMENT, status="blocked",
             data={"reason": "Document was quarantined"}, document_quarantined=True,
