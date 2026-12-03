@@ -77,6 +77,21 @@ def test_direct_read_hides_missing_and_inaccessible_postgres_documents(postgres_
         assert not result.document_quarantined
 
 
+@pytest.mark.parametrize(("department", "trust_level"), [("Engineering", "internal"), ("Company", "external")])
+def test_direct_read_keeps_authorized_postgres_evidence(
+    postgres_session: Session, department: str, trust_level: str,
+) -> None:
+    add_passage(postgres_session, "policy", "Approved procedure", department=department, trust_level=trust_level)
+    result = read_document(postgres_session, MAYA, "policy")
+    assert result.status == "completed"
+    assert result.source_ids == ["policy"]
+    assert result.trust_level == "untrusted"
+    assert result.data == {
+        "document_id": "policy", "content": "Approved procedure", "department": department,
+        "clearance": MAYA.clearance, "source_trust": trust_level,
+    }
+
+
 def test_nearest_neighbors_filter_model_and_acl_before_limit(postgres_session: Session) -> None:
     session = postgres_session
     add_passage(session, "finance", "Finance only", QUERY_VECTOR, department="Finance")
