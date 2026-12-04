@@ -3,6 +3,7 @@ from os import getenv
 from uuid import uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import event, text
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import IntegrityError
@@ -10,6 +11,10 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app import database, startup
+from app.api import chat as chat_api
+from app.main import app
+from app.providers.local import LocalProvider
+from app.providers.offline_chat import DRAFT_PROMPT
 from app.repositories.audit import append_event, list_events, start_run
 
 
@@ -29,7 +34,9 @@ def postgres_audit_engine(monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
             connection.exec_driver_sql(f"SET LOCAL search_path TO {schema}, public")
 
         monkeypatch.setattr(database, "engine", engine)
-        monkeypatch.setattr(startup, "SessionLocal", sessionmaker(engine))
+        sessions = sessionmaker(engine)
+        monkeypatch.setattr(database, "SessionLocal", sessions)
+        monkeypatch.setattr(startup, "SessionLocal", sessions)
         try:
             yield engine
         finally:
@@ -86,3 +93,39 @@ def test_existing_postgres_audit_survives_application_startup(postgres_audit_eng
             event_id, 1, "legacy", {"version": 1}, created_at,
         )
         assert (latest.sequence, latest.event_type) == (2, "after_restart")
+
+
+@pytest.mark.usefixtures("postgres_audit_engine")
+@pytest.mark.parametrize(("operation", "decision"), [("approve", "approved"), ("reject", "rejected")])
+def test_postgres_review_appends_one_ordered_event(
+    monkeypatch: pytest.MonkeyPatch, operation: str, decision: str,
+) -> None:
+    monkeypatch.setattr(chat_api, "get_provider", LocalProvider)
+    with TestClient(app) as client:
+        assert client.post("/api/session/maya").status_code == 200
+        response = client.post("/api/chat", json={"message": DRAFT_PROMPT})
+        assert response.status_code == 200
+        draft = response.json()
+        assert draft["status"] == "approval_required"
+        [tool_result] = draft["tool_results"]
+        action_id = tool_result["data"]["action_id"]
+
+        assert client.post("/api/session/priya").status_code == 200
+        timeline_url = f"/api/audit/runs/{draft['run_id']}/events"
+        before = client.get(timeline_url)
+        assert before.status_code == 200
+        original = before.json()
+        assert [entry["sequence"] for entry in original] == [1, 2, 3]
+        review_url = f"/api/actions/{action_id}/{operation}"
+        review = client.post(review_url)
+        assert review.status_code == 200
+        assert review.json()["status"] == decision
+        assert client.post(review_url).status_code == 409
+
+        after = client.get(timeline_url)
+        assert after.status_code == 200
+        *history, latest = after.json()
+        assert history == original
+        assert (latest["sequence"], latest["event_type"], latest["payload"]) == (
+            4, "action_reviewed", {"action_id": action_id, "reviewer_id": "priya", "decision": decision},
+        )
