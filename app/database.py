@@ -44,6 +44,10 @@ def create_schema() -> None:
     with engine.begin() as connection:
         if connection.dialect.name == "sqlite":
             connection.exec_driver_sql("BEGIN IMMEDIATE")
+        elif connection.dialect.name == "postgresql":
+            connection.exec_driver_sql("""
+                SELECT pg_advisory_xact_lock(hashtext('bastion.schema'), hashtext(current_schema()))
+            """)
         Base.metadata.create_all(connection)
         columns = inspect(connection).get_columns("chunks")
         if not any(column["name"] == "embedding_model" for column in columns):
@@ -58,3 +62,17 @@ def create_schema() -> None:
                         SELECT RAISE(ABORT, 'Run events are append-only');
                     END
                 """)
+        elif connection.dialect.name == "postgresql":
+            connection.exec_driver_sql("""
+                CREATE OR REPLACE FUNCTION bastion_reject_run_event_change() RETURNS trigger
+                LANGUAGE plpgsql AS $$
+                BEGIN
+                    RAISE EXCEPTION 'Run events are append-only' USING ERRCODE = '23514';
+                END;
+                $$
+            """)
+            connection.exec_driver_sql("""
+                CREATE OR REPLACE TRIGGER run_events_append_only
+                BEFORE UPDATE OR DELETE OR TRUNCATE ON run_events
+                FOR EACH STATEMENT EXECUTE FUNCTION bastion_reject_run_event_change()
+            """)
