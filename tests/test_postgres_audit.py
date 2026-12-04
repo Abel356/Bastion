@@ -12,9 +12,11 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 
 from app import database, startup
 from app.api import chat as chat_api
+from app.governance.tools import ToolCall, ToolName
 from app.main import app
 from app.providers.local import LocalProvider
 from app.providers.offline_chat import DRAFT_PROMPT
+from app.repositories.actions import create_pending_action, get_action, review_action
 from app.repositories.audit import append_event, list_events, start_run
 
 
@@ -129,3 +131,32 @@ def test_postgres_review_appends_one_ordered_event(
         assert (latest["sequence"], latest["event_type"], latest["payload"]) == (
             4, "action_reviewed", {"action_id": action_id, "reviewer_id": "priya", "decision": decision},
         )
+
+
+def test_postgres_review_rolls_back_when_audit_append_fails(postgres_audit_engine: Engine) -> None:
+    database.create_schema()
+    with Session(postgres_audit_engine) as session:
+        run_id = start_run(session, "maya", "Synthetic audit check").id
+        append_event(session, run_id, "original", {})
+        call = ToolCall(name=ToolName.PROPOSE_EMAIL, arguments={
+            "recipients": ["team@acme.example"], "subject": "Update", "body": "Hello",
+        })
+        action_id = create_pending_action(session, run_id, call).id
+
+    with postgres_audit_engine.begin() as connection:
+        connection.exec_driver_sql("""
+            ALTER TABLE run_events ADD CONSTRAINT review_append_unavailable
+            CHECK (event_type <> 'action_reviewed')
+        """)
+
+    with (
+        Session(postgres_audit_engine) as session,
+        pytest.raises(IntegrityError, match="review_append_unavailable"),
+    ):
+        review_action(session, action_id, "approved", "priya")
+
+    with Session(postgres_audit_engine) as session:
+        action = get_action(session, action_id)
+        assert action is not None and action.status == "pending"
+        [original] = list_events(session, run_id)
+        assert (original.sequence, original.event_type) == (1, "original")
