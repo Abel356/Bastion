@@ -194,3 +194,23 @@
   including this handoff. The checkpoints covered shared SQL predicates,
   direct-read enforcement, and distinct regressions on both databases.
 - Next, enforce append-only audit events in PostgreSQL.
+
+## December 4, 2026
+
+- PostgreSQL startup installs an append-only trigger on `run_events` in fresh
+  and existing databases. It rejects updates, deletes, and truncation. A test
+  verified that an existing event kept its ID, timestamp, sequence, and payload
+  across two application startups and that the next append kept the sequence.
+- The offline draft workflow verifies that approval and rejection each append
+  one event with the reviewer and decision. Repeat reviews return HTTP 409,
+  and a failed audit insert leaves the action pending.
+- Passed 177 pytest tests with Cohere SDK 7.3.1, including 19 integration tests
+  against PostgreSQL 19 and pgvector 0.8.7 through PGlite. Passed 82 focused tests
+  on SDK 5.20.0, plus Ruff, the Vite production build, the Python wheel build,
+  and the offline governance smoke. Both SDK versions emitted a Pydantic
+  deprecation warning during mocked Chat.
+- This task supported seven buildable commits on `Abel356/Bastion` main,
+  including the handoff. Live Cohere remains unverified because no key was
+  configured. Startup concurrency on a native PostgreSQL server remains
+  unverified. A schema owner can still change or remove the trigger.
+- Next, separate PostgreSQL startup schema privileges from runtime audit writes.
