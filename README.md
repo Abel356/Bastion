@@ -52,3 +52,20 @@ their temporary schemas and mock Cohere HTTP requests.
 ```sh
 python -m pytest tests/test_postgres_retrieval.py
 ```
+
+## PostgreSQL audit storage
+
+On startup, Bastion installs an append-only trigger on `run_events` in new and
+existing PostgreSQL schemas. The startup connection needs permission to manage
+the table, trigger, and trigger function. Existing events stay in place, and
+new audit events keep their per-run sequence. The trigger rejects SQL updates,
+deletes, and truncation. The schema owner can still change or remove the trigger.
+[PostgreSQL trigger documentation](https://www.postgresql.org/docs/16/sql-createtrigger.html)
+
+With `BASTION_TEST_POSTGRES_URL` set to a disposable PostgreSQL database with
+pgvector, run the audit integration tests. They create and drop isolated schemas
+and exercise startup, review decisions, and rollback.
+
+```sh
+python -m pytest tests/test_postgres_audit.py
+```
