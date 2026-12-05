@@ -40,12 +40,24 @@ def get_session() -> Generator[Session, None, None]:
 
 def grant_postgres_runtime(role: str) -> None:
     with engine.begin() as connection:
-        role_name = connection.scalar(text("SELECT rolname FROM pg_roles WHERE rolname = :role"), {"role": role})
-        if role_name is None:
+        unsafe = connection.scalar(text("""
+            SELECT target.rolsuper OR target.rolcreaterole
+                OR pg_has_role(target.oid, audit.relowner, 'MEMBER')
+                OR has_schema_privilege(target.oid, current_schema(), 'CREATE')
+                OR has_table_privilege(target.oid, audit.oid,
+                    'DELETE, TRUNCATE, TRIGGER, SELECT WITH GRANT OPTION, INSERT WITH GRANT OPTION')
+                OR has_any_column_privilege(target.oid, audit.oid, 'UPDATE, REFERENCES')
+            FROM pg_roles AS target
+            JOIN pg_class AS audit ON audit.oid = 'run_events'::regclass
+            WHERE target.rolname = :role
+        """), {"role": role})
+        if unsafe is None:
             raise ValueError("Create the PostgreSQL runtime role before granting access")
+        if unsafe:
+            raise ValueError("Use a dedicated PostgreSQL runtime role without schema or audit administration privileges")
         quote = connection.dialect.identifier_preparer.quote_identifier
         schema = quote(connection.exec_driver_sql("SELECT current_schema()").scalar_one())
-        recipient = quote(role_name)
+        recipient = quote(role)
         connection.exec_driver_sql(f"GRANT USAGE ON SCHEMA {schema} TO {recipient}")
         connection.exec_driver_sql(f"""
             GRANT SELECT ON {schema}.demo_users, {schema}.documents, {schema}.chunks TO {recipient}
