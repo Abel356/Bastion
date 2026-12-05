@@ -1,7 +1,6 @@
-# TODO — December 5, 2026
+# TODO — December 6, 2026
 
-**Separate PostgreSQL startup and runtime privileges.** Provision a runtime role
-with `SELECT` and `INSERT` on `run_events`, and use the schema owner to install
-the audit guard. Verify that the runtime role can append events, read timelines,
-and commit reviewed actions, while PostgreSQL denies audit mutations and trigger
-changes at the permission boundary.
+**Enforce unique audit sequence numbers per run.** Add a database constraint for
+`(run_id, sequence)` on SQLite and PostgreSQL. Verify that startup preserves
+existing history, rejects legacy duplicates with a clear diagnostic, and keeps
+normal audit appends and action reviews working.

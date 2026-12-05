@@ -214,3 +214,27 @@
   configured. Startup concurrency on a native PostgreSQL server remains
   unverified. A schema owner can still change or remove the trigger.
 - Next, separate PostgreSQL startup schema privileges from runtime audit writes.
+
+## December 5, 2026
+
+- The PostgreSQL schema owner can initialize the database and provision an
+  existing runtime login with `python -m app.startup --runtime-role`. The web
+  service uses that login with `DATABASE_INITIALIZE_ON_STARTUP=false`. It can
+  read the corpus, record runs and reviews, and read and append audit events.
+  The grant command refuses roles with elevated schema or audit privileges.
+- Verified cited search, Security timeline access, approval and rejection, and
+  HTTP 409 for repeated reviews under the runtime role. PostgreSQL returned
+  insufficient privilege for audit updates, deletes, truncation, and trigger
+  and trigger function changes. It also denied changes to corpus embeddings
+  and pending-action payloads.
+- Passed 188 pytest tests on Cohere SDK 7.3.1, including 30 integration tests
+  on PostgreSQL 19 and pgvector 0.8.7 through PGlite. Passed 94 focused tests
+  on Cohere SDK 5.20.0. Ruff, the Vite production build, the Python wheel build,
+  and the offline governance smoke passed. Both SDK versions emitted a Pydantic
+  deprecation warning during mocked Chat.
+- The task supported nine buildable commits on `Abel356/Bastion` main, including
+  this handoff. The checkpoints covered startup, grants, permission checks,
+  integration tests, and operator setup. The tests used `SET ROLE` to verify the
+  PostgreSQL permission boundary. Separate login authentication on native
+  PostgreSQL remains unverified. Live Cohere lacked a configured key.
+- Next, enforce unique audit sequence numbers per run at the database boundary.
