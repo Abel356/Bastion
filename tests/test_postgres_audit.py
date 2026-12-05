@@ -172,6 +172,27 @@ def test_existing_postgres_audit_survives_application_startup(postgres_audit_eng
 
 
 @pytest.mark.usefixtures("postgres_runtime")
+def test_postgres_runtime_reads_corpus_and_records_cited_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(chat_api, "get_provider", LocalProvider)
+    with TestClient(app) as client:
+        assert client.post("/api/session/maya").status_code == 200
+        response = client.post("/api/chat", json={"message": "Code of conduct"})
+        assert response.status_code == 200
+        run = response.json()
+        [citation] = run["citations"]
+        assert citation["source_ids"] == ["company-code-of-conduct-1:0"]
+
+        timeline_url = f"/api/audit/runs/{run['run_id']}/events"
+        assert client.get(timeline_url).status_code == 403
+        assert client.post("/api/session/priya").status_code == 200
+        timeline = client.get(timeline_url)
+        assert timeline.status_code == 200
+        [decision] = [item["payload"] for item in timeline.json() if item["event_type"] == "tool_decision"]
+        assert decision["source_ids"] == ["company-code-of-conduct-1:0", "company-code-of-conduct-3:0"]
+        assert decision["quarantined_count"] == 1
+
+
+@pytest.mark.usefixtures("postgres_runtime")
 @pytest.mark.parametrize(("operation", "decision"), [("approve", "approved"), ("reject", "rejected")])
 def test_postgres_runtime_review_appends_one_ordered_event(
     monkeypatch: pytest.MonkeyPatch, operation: str, decision: str,
