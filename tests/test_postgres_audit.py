@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event, text
 from sqlalchemy.engine import Connection, Engine
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.schema import CreateSchema, DropSchema
 
@@ -97,6 +97,30 @@ def test_fresh_postgres_audit_rejects_mutations(postgres_audit_engine: Engine, s
         assert (original.id, original.event_type, original.payload) == (
             event_id, "original", {"preserved": True},
         )
+
+
+@pytest.mark.parametrize("statement", [
+    "UPDATE run_events SET event_type = 'modified'",
+    "DELETE FROM run_events",
+    "TRUNCATE run_events",
+    "ALTER TABLE run_events DISABLE TRIGGER run_events_append_only",
+    "DROP TRIGGER run_events_append_only ON run_events",
+    (
+        "CREATE TRIGGER extra_guard AFTER INSERT ON run_events "
+        "FOR EACH STATEMENT EXECUTE FUNCTION bastion_reject_run_event_change()"
+    ),
+    (
+        "CREATE OR REPLACE FUNCTION bastion_reject_run_event_change() RETURNS trigger "
+        "LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END; $$"
+    ),
+    "UPDATE chunks SET embedding_model = 'modified'",
+    "UPDATE pending_actions SET payload = '{}'",
+])
+def test_postgres_runtime_cannot_change_audit_or_protected_data(postgres_runtime: Engine, statement: str) -> None:
+    with pytest.raises(DBAPIError) as denied, postgres_runtime.begin() as connection:
+        connection.exec_driver_sql(statement)
+
+    assert denied.value.orig.sqlstate == "42501"
 
 
 def test_existing_postgres_audit_survives_application_startup(postgres_audit_engine: Engine) -> None:
