@@ -49,30 +49,53 @@ def postgres_audit_engine(monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
 
 
 @pytest.fixture
-def postgres_runtime(postgres_audit_engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+def postgres_runtime_role(postgres_audit_engine: Engine) -> Iterator[str]:
     role = f"bastion_runtime_{uuid4().hex}"
     with postgres_audit_engine.begin() as connection:
         connection.exec_driver_sql(f"CREATE ROLE {role} NOLOGIN")
         connection.exec_driver_sql(f"GRANT {role} TO CURRENT_USER")
     try:
-        startup.initialize_application()
-        database.grant_postgres_runtime(role)
-        monkeypatch.setattr(startup.settings, "database_initialize_on_startup", False)
-
-        def assume_runtime_role(connection: Connection) -> None:
-            connection.exec_driver_sql(f"SET LOCAL ROLE {role}")
-
-        event.listen(postgres_audit_engine, "begin", assume_runtime_role)
-        try:
-            with postgres_audit_engine.begin() as connection:
-                assert connection.exec_driver_sql("SELECT current_user").scalar_one() == role
-            yield postgres_audit_engine
-        finally:
-            event.remove(postgres_audit_engine, "begin", assume_runtime_role)
+        yield role
     finally:
         with postgres_audit_engine.begin() as connection:
             connection.exec_driver_sql(f"DROP OWNED BY {role}")
             connection.exec_driver_sql(f"DROP ROLE {role}")
+
+
+@pytest.fixture
+def postgres_runtime(
+    postgres_audit_engine: Engine, postgres_runtime_role: str, monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[Engine]:
+    startup.initialize_application()
+    database.grant_postgres_runtime(postgres_runtime_role)
+    monkeypatch.setattr(startup.settings, "database_initialize_on_startup", False)
+
+    def assume_runtime_role(connection: Connection) -> None:
+        connection.exec_driver_sql(f"SET LOCAL ROLE {postgres_runtime_role}")
+
+    event.listen(postgres_audit_engine, "begin", assume_runtime_role)
+    try:
+        with postgres_audit_engine.begin() as connection:
+            assert connection.exec_driver_sql("SELECT current_user").scalar_one() == postgres_runtime_role
+        yield postgres_audit_engine
+    finally:
+        event.remove(postgres_audit_engine, "begin", assume_runtime_role)
+
+
+def test_postgres_runtime_grants_refuse_column_writers(
+    postgres_audit_engine: Engine, postgres_runtime_role: str,
+) -> None:
+    database.create_schema()
+    with postgres_audit_engine.begin() as connection:
+        connection.exec_driver_sql(f"GRANT UPDATE (payload) ON run_events TO {postgres_runtime_role}")
+
+    with pytest.raises(ValueError, match="without schema or audit administration privileges"):
+        database.grant_postgres_runtime(postgres_runtime_role)
+
+    with postgres_audit_engine.begin() as connection:
+        assert not connection.scalar(text("SELECT has_table_privilege(:role, 'run_events', 'INSERT')"), {
+            "role": postgres_runtime_role,
+        })
 
 
 @pytest.mark.parametrize("statement", [
