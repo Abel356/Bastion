@@ -1,7 +1,7 @@
 from collections.abc import Generator
 from sqlite3 import Connection
 
-from sqlalchemy import create_engine, event, inspect
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -36,6 +36,29 @@ SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 def get_session() -> Generator[Session, None, None]:
     with SessionLocal() as session:
         yield session
+
+
+def grant_postgres_runtime(role: str) -> None:
+    with engine.begin() as connection:
+        role_name = connection.scalar(text("SELECT rolname FROM pg_roles WHERE rolname = :role"), {"role": role})
+        if role_name is None:
+            raise ValueError("Create the PostgreSQL runtime role before granting access")
+        quote = connection.dialect.identifier_preparer.quote_identifier
+        schema = quote(connection.exec_driver_sql("SELECT current_schema()").scalar_one())
+        recipient = quote(role_name)
+        connection.exec_driver_sql(f"GRANT USAGE ON SCHEMA {schema} TO {recipient}")
+        connection.exec_driver_sql(f"""
+            GRANT SELECT ON {schema}.demo_users, {schema}.documents, {schema}.chunks TO {recipient}
+        """)
+        connection.exec_driver_sql(f"""
+            GRANT SELECT, INSERT ON {schema}.agent_runs, {schema}.pending_actions,
+                {schema}.run_events TO {recipient}
+        """)
+        connection.exec_driver_sql(f"""
+            GRANT UPDATE (status, input_tokens, output_tokens, step_count)
+            ON {schema}.agent_runs TO {recipient}
+        """)
+        connection.exec_driver_sql(f"GRANT UPDATE (status) ON {schema}.pending_actions TO {recipient}")
 
 
 def create_schema() -> None:
