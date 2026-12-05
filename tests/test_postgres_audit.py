@@ -48,6 +48,33 @@ def postgres_audit_engine(monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
         engine.dispose()
 
 
+@pytest.fixture
+def postgres_runtime(postgres_audit_engine: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[Engine]:
+    role = f"bastion_runtime_{uuid4().hex}"
+    with postgres_audit_engine.begin() as connection:
+        connection.exec_driver_sql(f"CREATE ROLE {role} NOLOGIN")
+        connection.exec_driver_sql(f"GRANT {role} TO CURRENT_USER")
+    try:
+        startup.initialize_application()
+        database.grant_postgres_runtime(role)
+        monkeypatch.setattr(startup.settings, "database_initialize_on_startup", False)
+
+        def assume_runtime_role(connection: Connection) -> None:
+            connection.exec_driver_sql(f"SET LOCAL ROLE {role}")
+
+        event.listen(postgres_audit_engine, "begin", assume_runtime_role)
+        try:
+            with postgres_audit_engine.begin() as connection:
+                assert connection.exec_driver_sql("SELECT current_user").scalar_one() == role
+            yield postgres_audit_engine
+        finally:
+            event.remove(postgres_audit_engine, "begin", assume_runtime_role)
+    finally:
+        with postgres_audit_engine.begin() as connection:
+            connection.exec_driver_sql(f"DROP OWNED BY {role}")
+            connection.exec_driver_sql(f"DROP ROLE {role}")
+
+
 @pytest.mark.parametrize("statement", [
     "UPDATE run_events SET event_type = 'modified'",
     "DELETE FROM run_events",
@@ -97,9 +124,9 @@ def test_existing_postgres_audit_survives_application_startup(postgres_audit_eng
         assert (latest.sequence, latest.event_type) == (2, "after_restart")
 
 
-@pytest.mark.usefixtures("postgres_audit_engine")
+@pytest.mark.usefixtures("postgres_runtime")
 @pytest.mark.parametrize(("operation", "decision"), [("approve", "approved"), ("reject", "rejected")])
-def test_postgres_review_appends_one_ordered_event(
+def test_postgres_runtime_review_appends_one_ordered_event(
     monkeypatch: pytest.MonkeyPatch, operation: str, decision: str,
 ) -> None:
     monkeypatch.setattr(chat_api, "get_provider", LocalProvider)
