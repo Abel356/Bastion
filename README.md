@@ -11,9 +11,9 @@ Read the [product requirements](docs/PRD.md) for scope and acceptance criteria.
 
 ## Backfill the demo corpus embeddings
 
-Start or restart Bastion to initialize the database and add the model column to
-existing databases. From the source checkout, set `COHERE_API_KEY` and point
-`DATABASE_URL` at the seeded database, then run:
+Initialize the database to seed the corpus and add the model column to existing
+databases. From the source checkout, set `COHERE_API_KEY` and point
+`DATABASE_URL` at the seeded database with a role that can update chunks, then run:
 
 ```sh
 python -m app.embedding_backfill
@@ -55,16 +55,42 @@ python -m pytest tests/test_postgres_retrieval.py
 
 ## PostgreSQL audit storage
 
-On startup, Bastion installs an append-only trigger on `run_events` in new and
-existing PostgreSQL schemas. The startup connection needs permission to manage
-the table, trigger, and trigger function. Existing events stay in place, and
-new audit events keep their per-run sequence. The trigger rejects SQL updates,
-deletes, and truncation. The schema owner can still change or remove the trigger.
+Database initialization installs an append-only trigger on `run_events` in new
+and existing PostgreSQL schemas. It preserves existing events and rejects SQL
+updates, deletes, and truncation. The schema owner can change the trigger.
 [PostgreSQL trigger documentation](https://www.postgresql.org/docs/16/sql-createtrigger.html)
 
-With `BASTION_TEST_POSTGRES_URL` set to a disposable PostgreSQL database with
-pgvector, run the audit integration tests. They create and drop isolated schemas
-and exercise startup, review decisions, and rollback.
+### Separate the PostgreSQL owner and web login
+
+1. Enable `vector` and create a dedicated application schema owned by the setup
+   login. Create a separate login with `CREATE ROLE bastion_runtime LOGIN` and set
+   its credentials through your database provider or `\password bastion_runtime`
+   in `psql`. Give it database `CONNECT` if the server requires an explicit grant.
+   Keep the runtime login out of administrative and other application roles.
+2. From the source checkout, set `DATABASE_URL` to the owner connection and run
+   the command below before starting the web service and after each upgrade. Set
+   both connections to the same application schema and include the pgvector schema
+   in the search path. For example, use `?options=-csearch_path%3Dbastion%2Cpublic`
+   when the application schema is `bastion` and pgvector is installed in `public`.
+
+   ```sh
+   python -m app.startup --runtime-role bastion_runtime
+   ```
+
+3. In the web service, set `DATABASE_URL` to the runtime login and set
+   `DATABASE_INITIALIZE_ON_STARTUP=false`. Start with `uvicorn app.main:app`.
+   Keep the owner connection in the setup and backfill environments.
+
+The runtime role reads the corpus, records runs and decisions, and has `SELECT`
+and `INSERT` on `run_events`. The grant command refuses a role that already has
+schema creation, audit mutation, or audit administration privileges. Local
+development initializes the database on web startup by default.
+[PostgreSQL role and object privileges](https://www.postgresql.org/docs/16/ddl-priv.html)
+
+Set `BASTION_TEST_POSTGRES_URL` to a disposable PostgreSQL database with pgvector
+and an account that can create schemas, create and assume test roles, and clean
+them up. The audit integration tests cover startup, approval and rejection,
+rollback, and permission errors emitted by PostgreSQL.
 
 ```sh
 python -m pytest tests/test_postgres_audit.py
