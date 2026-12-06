@@ -14,7 +14,7 @@ from app import database, startup
 from app.api import chat as chat_api
 from app.governance.tools import ToolCall, ToolName
 from app.main import app
-from app.models import RUN_EVENT_SEQUENCE_INDEX
+from app.models import RUN_EVENT_SEQUENCE_INDEX, RunEventRow
 from app.providers.local import LocalProvider
 from app.providers.offline_chat import DRAFT_PROMPT
 from app.repositories.actions import create_pending_action, get_action, review_action
@@ -181,6 +181,27 @@ def test_existing_postgres_audit_survives_application_startup(postgres_audit_eng
             event_id, 1, "legacy", {"version": 1}, created_at,
         )
         assert (latest.sequence, latest.event_type) == (2, "after_restart")
+
+
+def test_postgres_startup_rejects_duplicate_legacy_sequences(postgres_audit_engine: Engine) -> None:
+    database.create_schema()
+    with postgres_audit_engine.begin() as connection:
+        connection.execute(DropIndex(RUN_EVENT_SEQUENCE_INDEX))
+    with Session(postgres_audit_engine) as session:
+        run_id = start_run(session, "maya", "Synthetic audit check").id
+        session.add_all([
+            RunEventRow(id="legacy-first", run_id=run_id, sequence=1, event_type="original"),
+            RunEventRow(id="legacy-second", run_id=run_id, sequence=1, event_type="duplicate"),
+        ])
+        session.commit()
+
+    with pytest.raises(RuntimeError, match=r"run_events contains duplicate \(run_id, sequence\) pairs"):
+        startup.initialize_application()
+
+    with Session(postgres_audit_engine) as session:
+        assert sorted((row.id, row.sequence, row.event_type) for row in list_events(session, run_id)) == [
+            ("legacy-first", 1, "original"), ("legacy-second", 1, "duplicate"),
+        ]
 
 
 @pytest.mark.usefixtures("postgres_runtime")
