@@ -9,13 +9,14 @@ import pytest
 from sqlalchemy import event, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.schema import DropIndex
 
 from app import database
 from app.governance.executor import execute_tool, search_documents
 from app.governance.scanner import scan_untrusted
 from app.governance.tools import ToolCall, ToolName
 from app.ingestion import seed_corpus
-from app.models import ChunkRow, DocumentRow, RunEventRow
+from app.models import RUN_EVENT_SEQUENCE_INDEX, ChunkRow, DocumentRow, RunEventRow
 from app.personas import MAYA
 from app.providers.base import RerankItem
 from app.repositories.actions import (
@@ -252,9 +253,12 @@ def test_existing_sqlite_audit_log_is_guarded_on_startup(
     engine = database.build_engine(f"sqlite:///{path.as_posix()}")
     try:
         database.Base.metadata.create_all(engine)
+        with engine.begin() as connection:
+            connection.execute(DropIndex(RUN_EVENT_SEQUENCE_INDEX))
         with Session(engine) as session:
             run_id = make_run(session).id
-            original_id = append_event(session, run_id, "legacy", {"version": 1}).id
+            legacy = append_event(session, run_id, "legacy", {"version": 1})
+            original_id, created_at = legacy.id, legacy.created_at
         monkeypatch.setattr(database, "engine", engine)
         database.create_schema()
         database.create_schema()
@@ -263,6 +267,11 @@ def test_existing_sqlite_audit_log_is_guarded_on_startup(
             for statement in ("UPDATE run_events SET sequence = 99", "DELETE FROM run_events"):
                 with pytest.raises(sqlite3.IntegrityError, match="Run events are append-only"):
                     connection.execute(statement)
+            with pytest.raises(sqlite3.IntegrityError, match=r"run_events.run_id, run_events.sequence"):
+                connection.execute("""
+                    INSERT INTO run_events
+                    SELECT 'duplicate', run_id, sequence, event_type, payload, created_at FROM run_events
+                """)
 
         with Session(engine) as session:
             append_event(session, run_id, "after_restart", {})
@@ -270,6 +279,7 @@ def test_existing_sqlite_audit_log_is_guarded_on_startup(
             assert (original.id, original.sequence, original.event_type, original.payload) == (
                 original_id, 1, "legacy", {"version": 1},
             )
+            assert original.created_at == created_at
             assert (latest.sequence, latest.event_type) == (2, "after_restart")
     finally:
         engine.dispose()

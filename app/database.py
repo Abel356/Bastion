@@ -3,8 +3,10 @@ from sqlite3 import Connection
 
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+from sqlalchemy.schema import CreateIndex
 
 from app.config import settings
 
@@ -74,7 +76,7 @@ def grant_postgres_runtime(role: str) -> None:
 
 
 def create_schema() -> None:
-    from app import models  # noqa: F401
+    from app.models import RUN_EVENT_SEQUENCE_INDEX
 
     with engine.begin() as connection:
         if connection.dialect.name == "sqlite":
@@ -84,6 +86,12 @@ def create_schema() -> None:
                 SELECT pg_advisory_xact_lock(hashtext('bastion.schema'), hashtext(current_schema()))
             """)
         Base.metadata.create_all(connection)
+        try:
+            connection.execute(CreateIndex(RUN_EVENT_SEQUENCE_INDEX, if_not_exists=True))
+        except IntegrityError as error:
+            raise RuntimeError(
+                "Cannot initialize audit storage: run_events contains duplicate (run_id, sequence) pairs"
+            ) from error
         columns = inspect(connection).get_columns("chunks")
         if not any(column["name"] == "embedding_model" for column in columns):
             if_not_exists = "IF NOT EXISTS " if connection.dialect.name == "postgresql" else ""
