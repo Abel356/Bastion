@@ -231,19 +231,25 @@ def test_fresh_sqlite_audit_sequences_are_unique_per_run(session: Session) -> No
 def test_fresh_sqlite_audit_events_are_append_only(file_sessions: sessionmaker[Session]) -> None:
     with file_sessions() as session:
         run_id = make_run(session).id
-        append_event(session, run_id, "original", {"preserved": True})
+        original_id = append_event(session, run_id, "original", {"preserved": True}).id
         for statement in (
             "UPDATE run_events SET event_type = 'modified'",
             "DELETE FROM run_events",
             "REPLACE INTO run_events SELECT * FROM run_events",
+            """
+            INSERT OR REPLACE INTO run_events
+            SELECT 'replacement', run_id, sequence, event_type, payload, created_at FROM run_events
+            """,
         ):
             with pytest.raises(IntegrityError, match="Run events are append-only"):
                 session.execute(text(statement))
             session.rollback()
         append_event(session, run_id, "next", {})
-        assert [(event.sequence, event.event_type, event.payload) for event in list_events(session, run_id)] == [
-            (1, "original", {"preserved": True}), (2, "next", {}),
-        ]
+        original, latest = list_events(session, run_id)
+        assert (original.id, original.sequence, original.event_type, original.payload) == (
+            original_id, 1, "original", {"preserved": True},
+        )
+        assert (latest.sequence, latest.event_type, latest.payload) == (2, "next", {})
 
 
 def test_existing_sqlite_audit_log_is_guarded_on_startup(
