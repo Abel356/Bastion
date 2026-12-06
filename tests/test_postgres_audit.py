@@ -225,6 +225,23 @@ def test_postgres_runtime_reads_corpus_and_records_cited_run(monkeypatch: pytest
         assert decision["quarantined_count"] == 1
 
 
+def test_postgres_runtime_can_only_insert_unique_sequences_per_run(postgres_runtime: Engine) -> None:
+    with Session(postgres_runtime) as session:
+        first = start_run(session, "maya", "First synthetic run").id
+        second = start_run(session, "maya", "Second synthetic run").id
+        assert append_event(session, first, "first", {}).sequence == 1
+        assert append_event(session, second, "second", {}).sequence == 1
+        session.add(RunEventRow(run_id=first, sequence=1, event_type="duplicate"))
+
+        with pytest.raises(IntegrityError) as duplicate:
+            session.commit()
+        assert duplicate.value.orig.sqlstate == "23505"
+        assert duplicate.value.orig.diag.constraint_name == RUN_EVENT_SEQUENCE_INDEX.name
+        session.rollback()
+        assert append_event(session, first, "next", {}).sequence == 2
+        assert [entry.event_type for entry in list_events(session, first)] == ["first", "next"]
+
+
 @pytest.mark.usefixtures("postgres_runtime")
 @pytest.mark.parametrize(("operation", "decision"), [("approve", "approved"), ("reject", "rejected")])
 def test_postgres_runtime_review_appends_one_ordered_event(
