@@ -15,7 +15,7 @@ from app.governance.executor import execute_tool, search_documents
 from app.governance.scanner import scan_untrusted
 from app.governance.tools import ToolCall, ToolName
 from app.ingestion import seed_corpus
-from app.models import ChunkRow, DocumentRow
+from app.models import ChunkRow, DocumentRow, RunEventRow
 from app.personas import MAYA
 from app.providers.base import RerankItem
 from app.repositories.actions import (
@@ -214,6 +214,17 @@ def test_audit_events_are_ordered_and_run_finishes(session: Session) -> None:
     assert [event.sequence for event in events] == [1, 2]
     finished = finish_run(session, run, "completed", 10, 4, 2)
     assert (finished.status, finished.step_count) == ("completed", 2)
+
+
+def test_fresh_sqlite_audit_sequences_are_unique_per_run(session: Session) -> None:
+    first_run, second_run = make_run(session).id, make_run(session).id
+    assert append_event(session, first_run, "first", {}).sequence == 1
+    assert append_event(session, second_run, "second", {}).sequence == 1
+    session.add(RunEventRow(run_id=first_run, sequence=1, event_type="duplicate"))
+    with pytest.raises(IntegrityError, match=r"run_events.run_id, run_events.sequence"):
+        session.commit()
+    session.rollback()
+    assert [event.event_type for event in list_events(session, first_run)] == ["first"]
 
 
 def test_fresh_sqlite_audit_events_are_append_only(file_sessions: sessionmaker[Session]) -> None:

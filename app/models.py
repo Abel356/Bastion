@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -67,8 +67,12 @@ class AgentRunRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
+RUN_EVENT_SEQUENCE_INDEX = Index("uq_run_events_run_id_sequence", "run_id", "sequence", unique=True)
+
+
 class RunEventRow(Base):
     __tablename__ = "run_events"
+    __table_args__ = (RUN_EVENT_SEQUENCE_INDEX,)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
     run_id: Mapped[str] = mapped_column(ForeignKey("agent_runs.id"), index=True)
