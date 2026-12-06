@@ -325,18 +325,29 @@ def test_review_persists_with_audit_evidence(file_sessions: sessionmaker[Session
     })
     with file_sessions() as session:
         run_id = make_run(session).id
+        append_event(session, run_id, "original", {})
         action_id = create_pending_action(session, run_id, call).id
-    ready = Barrier(2)
+    ready = Barrier(3)
 
     def compete(decision: ReviewDecision) -> str:
         ready.wait(timeout=5)
         return review_from_session(file_sessions, action_id, decision)
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    def append_concurrently() -> None:
+        with file_sessions() as session:
+            ready.wait(timeout=5)
+            append_event(session, run_id, "concurrent_append", {})
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        independent_append = pool.submit(append_concurrently)
         outcomes = set(pool.map(compete, ("approved", "rejected")))
+        independent_append.result(timeout=5)
     assert "conflict" in outcomes
     [winner] = outcomes - {"conflict"}
     with file_sessions() as session:
         action = get_action(session, action_id)
         assert action is not None and action.status == winner
-        assert len(list_events(session, run_id)) == 1
+        original, *concurrent = list_events(session, run_id)
+        assert (original.sequence, original.event_type) == (1, "original")
+        assert [entry.sequence for entry in concurrent] == [2, 3]
+        assert {entry.event_type for entry in concurrent} == {"action_reviewed", "concurrent_append"}
