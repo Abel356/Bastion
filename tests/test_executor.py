@@ -285,6 +285,25 @@ def test_existing_sqlite_audit_log_is_guarded_on_startup(
         engine.dispose()
 
 
+def test_sqlite_upgrade_rejects_duplicate_legacy_sequences(file_sessions: sessionmaker[Session]) -> None:
+    with file_sessions() as session:
+        run_id = make_run(session).id
+    with file_sessions.begin() as session:
+        session.execute(DropIndex(RUN_EVENT_SEQUENCE_INDEX))
+        session.add_all([
+            RunEventRow(id="legacy-first", run_id=run_id, sequence=1, event_type="original"),
+            RunEventRow(id="legacy-second", run_id=run_id, sequence=1, event_type="duplicate"),
+        ])
+
+    with pytest.raises(RuntimeError, match=r"run_events contains duplicate \(run_id, sequence\) pairs"):
+        database.create_schema()
+
+    with file_sessions() as session:
+        assert sorted((row.id, row.sequence, row.event_type) for row in list_events(session, run_id)) == [
+            ("legacy-first", 1, "original"), ("legacy-second", 1, "duplicate"),
+        ]
+
+
 def review_from_session(file_sessions: sessionmaker[Session], action_id: str, decision: ReviewDecision) -> str:
     with file_sessions() as session:
         try:
