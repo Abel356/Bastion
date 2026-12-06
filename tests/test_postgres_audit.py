@@ -8,12 +8,13 @@ from sqlalchemy import event, text
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.schema import CreateSchema, DropSchema
+from sqlalchemy.schema import CreateSchema, DropIndex, DropSchema
 
 from app import database, startup
 from app.api import chat as chat_api
 from app.governance.tools import ToolCall, ToolName
 from app.main import app
+from app.models import RUN_EVENT_SEQUENCE_INDEX
 from app.providers.local import LocalProvider
 from app.providers.offline_chat import DRAFT_PROMPT
 from app.repositories.actions import create_pending_action, get_action, review_action
@@ -148,6 +149,8 @@ def test_postgres_runtime_cannot_change_audit_or_protected_data(postgres_runtime
 
 def test_existing_postgres_audit_survives_application_startup(postgres_audit_engine: Engine) -> None:
     database.Base.metadata.create_all(postgres_audit_engine)
+    with postgres_audit_engine.begin() as connection:
+        connection.execute(DropIndex(RUN_EVENT_SEQUENCE_INDEX))
     with Session(postgres_audit_engine) as session:
         run_id = start_run(session, "maya", "Synthetic audit check").id
         legacy = append_event(session, run_id, "legacy", {"version": 1})
@@ -161,6 +164,15 @@ def test_existing_postgres_audit_survives_application_startup(postgres_audit_eng
         postgres_audit_engine.begin() as connection,
     ):
         connection.execute(text("DELETE FROM run_events WHERE id = :id"), {"id": event_id})
+
+    with (
+        pytest.raises(IntegrityError, match="uq_run_events_run_id_sequence"),
+        postgres_audit_engine.begin() as connection,
+    ):
+        connection.exec_driver_sql("""
+            INSERT INTO run_events
+            SELECT 'duplicate', run_id, sequence, event_type, payload, created_at FROM run_events
+        """)
 
     with Session(postgres_audit_engine) as session:
         append_event(session, run_id, "after_restart", {})
