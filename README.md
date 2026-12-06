@@ -53,6 +53,24 @@ their temporary schemas and mock Cohere HTTP requests.
 python -m pytest tests/test_postgres_retrieval.py
 ```
 
+## Audit sequence integrity
+
+SQLite and PostgreSQL enforce unique sequence numbers for each run. Startup
+adds the unique index to existing databases in the schema transaction and
+preserves event IDs, timestamps, and payloads. It stops if legacy events share
+a run ID and sequence. Use this read-only query to locate those pairs:
+
+```sql
+SELECT run_id, sequence, COUNT(*) AS event_count
+FROM run_events
+GROUP BY run_id, sequence
+HAVING COUNT(*) > 1
+ORDER BY run_id, sequence;
+```
+
+Preserve the original database for investigation. Restore a verified copy with
+unique sequences before retrying initialization.
+
 ## PostgreSQL audit storage
 
 Database initialization installs an append-only trigger on `run_events` in new
