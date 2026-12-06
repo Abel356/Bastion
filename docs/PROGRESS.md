@@ -238,3 +238,29 @@
   PostgreSQL permission boundary. Separate login authentication on native
   PostgreSQL remains unverified. Live Cohere lacked a configured key.
 - Next, enforce unique audit sequence numbers per run at the database boundary.
+
+## December 6, 2026
+
+- SQLite and PostgreSQL enforce unique `(run_id, sequence)` pairs for fresh
+  databases and install the index on existing databases during startup. A
+  duplicate pair stops initialization with a clear diagnostic. Upgrade tests
+  verify unchanged event IDs, timestamps, and payloads on valid histories, and
+  show that failed upgrades retain both legacy rows. The README includes a
+  read-only query to find duplicate pairs.
+- Verified that separate runs can each start at sequence one, that the
+  PostgreSQL runtime role cannot insert a duplicate, and that SQLite rejects a
+  replacement using a new event ID to collide on the pair. A SQLite append
+  racing two reviews kept the timeline ordered and recorded only the winning
+  review. Normal PostgreSQL and SQLite approval and rejection flows passed.
+- Passed 192 pytest tests with Cohere SDK 7.3.1, including 32 PostgreSQL 19
+  and pgvector 0.8.7 tests through PGlite. Passed 98 focused tests on Cohere SDK
+  5.20.0. Ruff, the Vite production build, the Python wheel build, and the
+  offline governance smoke passed. Both SDK versions emitted a Pydantic
+  deprecation warning during mocked Chat.
+- This task supported 10 buildable commits on `Abel356/Bastion` main,
+  including the handoff. The schema, migration, database regressions, and
+  operator documentation provided 10 distinct checkpoints. PostgreSQL
+  verification used PGlite. Native PostgreSQL concurrency and live Cohere
+  requests remain unverified. No Cohere key was configured.
+- Next, enforce a fixed-window chat request limit per signed demo session and
+  client IP before model calls.
