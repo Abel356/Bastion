@@ -21,3 +21,22 @@ def increment_window(session: Session, subject_key: str, window_start: int, limi
         where=or_(advances_window, has_capacity),
     )
     return session.scalar(statement.returning(window.c.request_count)) is not None
+
+
+def reserve_chat_request(
+    session: Session,
+    *,
+    window_start: int,
+    ip_key: str,
+    ip_limit: int,
+    session_key: str,
+    session_limit: int,
+) -> bool:
+    # Take the shared IP counter first and release both locks before invoking the provider.
+    with session.begin():
+        if not increment_window(session, ip_key, window_start, ip_limit):
+            return False
+        if not increment_window(session, session_key, window_start, session_limit):
+            session.rollback()
+            return False
+    return True
