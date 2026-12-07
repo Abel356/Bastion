@@ -5,19 +5,24 @@ from sqlalchemy.orm import Session
 
 from app.database import get_session
 from app.domain.identity import Persona, Role
-from app.personas import PERSONAS
-from app.security import decode_token
+from app.security import DemoSession, decode_token
 
 SessionDependency = Annotated[Session, Depends(get_session)]
 
 
-def current_persona(
+def current_demo_session(
     bastion_session: Annotated[str | None, Cookie()] = None,
-) -> Persona:
+) -> DemoSession:
     if not bastion_session:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Demo session required")
-    persona_id = decode_token(bastion_session)
-    return PERSONAS[persona_id]
+    return decode_token(bastion_session)
+
+
+DemoSessionDependency = Annotated[DemoSession, Depends(current_demo_session)]
+
+
+def current_persona(demo_session: DemoSessionDependency) -> Persona:
+    return demo_session.persona
 
 
 PersonaDependency = Annotated[Persona, Depends(current_persona)]
