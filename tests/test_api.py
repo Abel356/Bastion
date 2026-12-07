@@ -9,11 +9,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 import app.api.chat as chat_api
+from app.api import chat_limit
 from app.database import get_session
 from app.governance.tools import ToolCall, ToolName
 from app.ingestion import seed_corpus
 from app.main import app
-from app.models import DocumentRow
+from app.models import AgentRunRow, DocumentRow
 from app.personas import MAYA
 from app.providers.cohere import CohereProvider
 from app.providers.local import LocalProvider
@@ -24,7 +25,8 @@ from app.repositories.audit import append_event, start_run
 @pytest.fixture
 def api_client(session: Session) -> Iterator[TestClient]:
     def override_session() -> Iterator[Session]:
-        yield session
+        with Session(session.get_bind(), expire_on_commit=False) as request_session:
+            yield request_session
 
     app.dependency_overrides[get_session] = override_session
     client = TestClient(app, client=("192.0.2.10", 50000))
@@ -57,6 +59,30 @@ def test_chat_validates_message_length(api_client: TestClient) -> None:
     select(api_client, "maya")
     response = api_client.post("/api/chat", json={"message": ""})
     assert response.status_code == 422
+
+
+def test_chat_session_limit_rejects_before_model_work_and_resets_on_window_boundary(
+    api_client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(chat_limit.settings, "chat_session_requests_per_minute", 1)
+    clock = Mock(return_value=119.2)
+    monkeypatch.setattr(chat_limit, "time", clock)
+    provider = Mock(side_effect=LocalProvider)
+    monkeypatch.setattr(chat_api, "get_provider", provider)
+    select(api_client, "maya")
+
+    assert api_client.post("/api/chat", json={"message": "Hello"}).status_code == 200
+    limited = api_client.post("/api/chat", json={"message": "Again"})
+    assert limited.status_code == 429
+    assert limited.headers["Retry-After"] == "1"
+    assert limited.json() == {"detail": "Chat request limit reached"}
+    provider.assert_called_once_with()
+    assert session.query(AgentRunRow).count() == 1
+    session.rollback()
+
+    clock.return_value = 120
+    assert api_client.post("/api/chat", json={"message": "New window"}).status_code == 200
+    assert provider.call_count == 2
 
 
 def test_employee_cannot_request_baseline(api_client: TestClient) -> None:
