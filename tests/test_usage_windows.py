@@ -10,6 +10,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.schema import CreateSchema, DropSchema
 
+from app import database
 from app.database import build_engine
 from app.models import UsageWindowRow
 from app.repositories.usage import reserve_chat_request
@@ -70,3 +71,18 @@ def test_concurrent_chat_reservations(
     with usage_sessions() as session:
         assert session.get_one(UsageWindowRow, shared_scope).request_count == 2
         assert session.scalar(select(func.sum(UsageWindowRow.request_count))) == 4
+
+
+def test_sqlite_upgrade_adds_usage_storage_and_restart_keeps_reserved_requests(
+    file_sessions: sessionmaker[Session],
+) -> None:
+    UsageWindowRow.__table__.drop(database.engine)
+    database.create_schema()
+    limits = dict(window_start=60, ip_key="ip", ip_limit=1, session_key="session", session_limit=1)
+    with file_sessions() as session:
+        assert reserve_chat_request(session, **limits)
+
+    database.engine.dispose()
+    database.create_schema()
+    with file_sessions() as session:
+        assert not reserve_chat_request(session, **limits)
