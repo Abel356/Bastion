@@ -1,15 +1,18 @@
 import json
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from unittest.mock import Mock
 
 import cohere
 import httpx
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 import app.api.chat as chat_api
 from app.api import chat_limit
+from app.config import settings
 from app.database import get_session
 from app.governance.tools import ToolCall, ToolName
 from app.ingestion import seed_corpus
@@ -138,6 +141,24 @@ def test_chat_fails_closed_when_quota_cannot_be_checked(
         "storage": "Chat request limit unavailable",
     }[failure]
     provider.assert_not_called()
+
+
+def test_cookies_issued_before_session_ids_still_have_a_session_quota(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(chat_limit.settings, "chat_session_requests_per_minute", 1)
+    monkeypatch.setattr(chat_limit, "time", lambda: 60)
+    monkeypatch.setattr(chat_api, "get_provider", LocalProvider)
+    legacy_token = jwt.encode(
+        {"sub": "maya", "exp": datetime.now(UTC) + timedelta(minutes=5)},
+        settings.jwt_secret,
+        algorithm="HS256",
+    )
+    api_client.cookies.set("bastion_session", legacy_token)
+    assert api_client.post("/api/chat", json={"message": "Hello"}).status_code == 200
+
+    other = TestClient(app, client=("192.0.2.11", 50000), cookies=api_client.cookies)
+    assert other.post("/api/chat", json={"message": "Same session"}).status_code == 429
 
 
 def test_employee_cannot_request_baseline(api_client: TestClient) -> None:
