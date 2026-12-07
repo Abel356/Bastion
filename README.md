@@ -53,6 +53,29 @@ their temporary schemas and mock Cohere HTTP requests.
 python -m pytest tests/test_postgres_retrieval.py
 ```
 
+## Chat request limits
+
+`POST /api/chat` allows six requests per signed demo session and 18 per client
+IP in each UTC-aligned minute. Change the two positive limits with
+`CHAT_SESSION_REQUESTS_PER_MINUTE` and `CHAT_IP_REQUESTS_PER_MINUTE`. Persona
+selection starts a new session. The IP limit applies across persona switches.
+Either limit returns HTTP 429 with a `Retry-After` delay in seconds before any
+Cohere or offline model work. If Bastion cannot verify capacity, chat returns
+HTTP 503.
+
+For a direct Uvicorn deployment, use `--no-proxy-headers`. Behind a trusted
+reverse proxy, configure Uvicorn's `--forwarded-allow-ips` for the actual proxy
+addresses and have the proxy supply the client address. Use a random
+`JWT_SECRET` on hosted deployments and share it across workers. The database
+stores keyed digests of IP and session identifiers. Rotating the signing secret
+invalidates sessions and starts new counters. [Uvicorn proxy settings](https://uvicorn.dev/settings/#http)
+
+Startup creates `usage_windows` on SQLite and PostgreSQL. With a separate
+PostgreSQL runtime login, rerun the owner setup below before upgrading the web
+service. The table keeps the latest window per identifier. The schema owner can
+periodically remove rows whose `window_start` is older than a day. The column
+stores Unix seconds.
+
 ## Audit sequence integrity
 
 SQLite and PostgreSQL enforce unique sequence numbers for each run. Startup
