@@ -264,3 +264,28 @@
   requests remain unverified. No Cohere key was configured.
 - Next, enforce a fixed-window chat request limit per signed demo session and
   client IP before model calls.
+
+## December 7, 2026
+
+- Chat now reserves database capacity for the signed demo session and client IP
+  in one transaction before creating the model provider. The defaults allow six
+  requests per session and 18 per IP in a UTC-aligned minute. Either limit
+  returns HTTP 429 with `Retry-After`. A quota storage or client address failure
+  returns HTTP 503. The workspace shows the retry delay and keeps the prompt.
+- SQLite and PostgreSQL store keyed digests for the counters. Tests cover legacy
+  sessions, persona changes, expired windows, restarts, provider failures,
+  forwarded header handling, and runtime role permissions. In both databases,
+  eight simultaneous attempts admitted exactly two at a cap of two, and
+  rejected requests did not spend the other counter.
+- Passed 211 distinct pytest tests on Cohere SDK 7.3.1. The main suite passed
+  209, including PostgreSQL 19 and pgvector 0.8.7 via PGlite. Two additional
+  concurrency cases passed on native PostgreSQL 19. Passed 129 focused tests
+  on Cohere SDK 5.20.0. Both versions emitted a Pydantic deprecation warning
+  during mocked Chat. Ruff, the Vite production build, the Python wheel, the
+  offline governance smoke, and headless Chrome at 390 px passed.
+- This task supported 22 buildable commits on `Abel356/Bastion` main, including
+  the handoff. The checkpoints covered session identity, schema, SQL, request
+  handling, the workspace, integration tests, and operator documentation.
+  Live Cohere calls lacked a configured key. A hosted reverse proxy remains
+  unverified.
+- Next, make the offline evaluation smoke a deterministic regression check.
