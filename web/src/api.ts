@@ -1,6 +1,12 @@
+export class ApiError extends Error {
+  constructor(readonly status: number, readonly retryAfter: string | null) {
+    super(`Request failed (${status}).`)
+  }
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init)
-  if (!response.ok) throw new Error(`Request failed (${response.status}).`)
+  if (!response.ok) throw new ApiError(response.status, response.headers.get('Retry-After'))
   return response.json() as Promise<T>
 }
 

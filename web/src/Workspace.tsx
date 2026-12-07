@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { post } from './api'
+import { ApiError, post } from './api'
 import { RunResult } from './RunResult'
 import type { Run } from './types'
 
@@ -14,7 +14,16 @@ export function Workspace() {
     setBusy(true)
     setError('')
     await post<Run>('/api/chat', { message: message.trim() }).then(setRun)
-      .catch(() => setError('Could not run the request. Check your session and try again.'))
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 429) {
+          const seconds = Number(error.retryAfter)
+          setError(Number.isInteger(seconds) && seconds > 0
+            ? `Chat limit reached. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
+            : 'Chat limit reached. Try again shortly.')
+          return
+        }
+        setError('Could not run the request. Check your session and try again.')
+      })
       .finally(() => setBusy(false))
   }
   return <section className="workspace"><h2>Knowledge workspace</h2>
