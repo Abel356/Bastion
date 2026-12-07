@@ -139,6 +139,9 @@ def test_fresh_postgres_audit_rejects_mutations(postgres_audit_engine: Engine, s
     ),
     "UPDATE chunks SET embedding_model = 'modified'",
     "UPDATE pending_actions SET payload = '{}'",
+    "UPDATE usage_windows SET subject_key = 'changed'",
+    "DELETE FROM usage_windows",
+    "TRUNCATE usage_windows",
 ])
 def test_postgres_runtime_cannot_change_audit_or_protected_data(postgres_runtime: Engine, statement: str) -> None:
     with pytest.raises(DBAPIError) as denied, postgres_runtime.begin() as connection:

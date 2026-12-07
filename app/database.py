@@ -73,6 +73,10 @@ def grant_postgres_runtime(role: str) -> None:
             ON {schema}.agent_runs TO {recipient}
         """)
         connection.exec_driver_sql(f"GRANT UPDATE (status) ON {schema}.pending_actions TO {recipient}")
+        connection.exec_driver_sql(f"GRANT SELECT, INSERT ON {schema}.usage_windows TO {recipient}")
+        connection.exec_driver_sql(f"""
+            GRANT UPDATE (window_start, request_count) ON {schema}.usage_windows TO {recipient}
+        """)
 
 
 def create_schema() -> None:
