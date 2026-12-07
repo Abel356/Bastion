@@ -13,7 +13,7 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from app import database
 from app.database import build_engine
 from app.models import UsageWindowRow
-from app.repositories.usage import reserve_chat_request
+from app.repositories.usage import increment_window, reserve_chat_request
 
 
 @pytest.fixture(params=["sqlite", "postgresql"])
@@ -86,3 +86,15 @@ def test_sqlite_upgrade_adds_usage_storage_and_restart_keeps_reserved_requests(
     database.create_schema()
     with file_sessions() as session:
         assert not reserve_chat_request(session, **limits)
+
+
+def test_delayed_request_cannot_reopen_an_older_window(usage_sessions: sessionmaker[Session]) -> None:
+    with usage_sessions.begin() as session:
+        assert increment_window(session, "shared", 60, 1)
+    with usage_sessions.begin() as session:
+        assert increment_window(session, "shared", 120, 1)
+    with usage_sessions.begin() as session:
+        assert not increment_window(session, "shared", 60, 1)
+        assert not increment_window(session, "shared", 120, 1)
+        current = session.get_one(UsageWindowRow, "shared")
+        assert (current.window_start, current.request_count) == (120, 1)
