@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -91,3 +91,12 @@ class PendingActionRow(Base):
     status: Mapped[str] = mapped_column(String(32), default="pending")
     payload: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class UsageWindowRow(Base):
+    __tablename__ = "usage_windows"
+    __table_args__ = (CheckConstraint("request_count > 0", name="ck_usage_windows_positive_count"),)
+
+    subject_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_start: Mapped[int] = mapped_column(BigInteger, index=True)
+    request_count: Mapped[int] = mapped_column(Integer)
