@@ -210,7 +210,7 @@ def test_postgres_startup_rejects_duplicate_legacy_sequences(postgres_audit_engi
 @pytest.mark.usefixtures("postgres_runtime")
 def test_postgres_runtime_reads_corpus_and_records_cited_run(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(chat_api, "get_provider", LocalProvider)
-    with TestClient(app) as client:
+    with TestClient(app, client=("192.0.2.10", 50000)) as client:
         assert client.post("/api/session/maya").status_code == 200
         response = client.post("/api/chat", json={"message": "Code of conduct"})
         assert response.status_code == 200
@@ -251,7 +251,7 @@ def test_postgres_runtime_review_appends_one_ordered_event(
     monkeypatch: pytest.MonkeyPatch, operation: str, decision: str,
 ) -> None:
     monkeypatch.setattr(chat_api, "get_provider", LocalProvider)
-    with TestClient(app) as client:
+    with TestClient(app, client=("192.0.2.10", 50000)) as client:
         assert client.post("/api/session/maya").status_code == 200
         response = client.post("/api/chat", json={"message": DRAFT_PROMPT})
         assert response.status_code == 200

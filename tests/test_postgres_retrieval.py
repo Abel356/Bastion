@@ -229,7 +229,7 @@ def test_security_audit_and_citation_reflect_retrieval_fallback(
         provider = CohereProvider(client=cohere.ClientV2("fixture-key", httpx_client=http))
         monkeypatch.setattr(provider, "chat", LocalProvider().chat)
         monkeypatch.setattr(chat_api, "get_provider", lambda: provider)
-        client = TestClient(app)
+        client = TestClient(app, client=("192.0.2.10", 50000))
         assert client.post("/api/session/maya").status_code == 200
         run = client.post("/api/chat", json={"message": "handbook"}).json()
         assert run["status"] == "completed"

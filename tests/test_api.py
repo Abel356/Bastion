@@ -27,7 +27,7 @@ def api_client(session: Session) -> Iterator[TestClient]:
         yield session
 
     app.dependency_overrides[get_session] = override_session
-    client = TestClient(app)
+    client = TestClient(app, client=("192.0.2.10", 50000))
     yield client
     app.dependency_overrides.clear()
 

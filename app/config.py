@@ -1,3 +1,4 @@
+from pydantic import PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +12,8 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./bastion.db"
     database_initialize_on_startup: bool = True
     jwt_secret: str = "development-only-change-me-32-bytes"
+    chat_session_requests_per_minute: PositiveInt = 6
+    chat_ip_requests_per_minute: PositiveInt = 18
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 settings = Settings()
