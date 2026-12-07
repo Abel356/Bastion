@@ -14,7 +14,7 @@ from app.database import get_session
 from app.governance.tools import ToolCall, ToolName
 from app.ingestion import seed_corpus
 from app.main import app
-from app.models import AgentRunRow, DocumentRow
+from app.models import AgentRunRow, DocumentRow, UsageWindowRow
 from app.personas import MAYA
 from app.providers.cohere import CohereProvider
 from app.providers.local import LocalProvider
@@ -117,6 +117,27 @@ def test_chat_ip_quota_uses_the_asgi_address_and_normalizes_ipv4_mapped_ipv6(
     mapped = TestClient(app, client=("::ffff:192.0.2.10", 40000), cookies=api_client.cookies)
     response = mapped.post("/api/chat", headers={"X-Forwarded-For": "192.0.2.11"}, json={"message": "Hello"})
     assert response.status_code == 429
+
+
+@pytest.mark.parametrize("failure", ["address", "storage"])
+def test_chat_fails_closed_when_quota_cannot_be_checked(
+    api_client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch, failure: str,
+) -> None:
+    provider = Mock(side_effect=LocalProvider)
+    monkeypatch.setattr(chat_api, "get_provider", provider)
+    select(api_client, "maya")
+    if failure == "storage":
+        UsageWindowRow.__table__.drop(session.get_bind())
+    else:
+        api_client = TestClient(app, client=("unavailable", 50000), cookies=api_client.cookies)
+
+    response = api_client.post("/api/chat", json={"message": "Hello"})
+    assert response.status_code == 503
+    assert response.json()["detail"] == {
+        "address": "Chat client address unavailable",
+        "storage": "Chat request limit unavailable",
+    }[failure]
+    provider.assert_not_called()
 
 
 def test_employee_cannot_request_baseline(api_client: TestClient) -> None:
