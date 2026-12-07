@@ -1,5 +1,7 @@
+import jwt
 from fastapi.testclient import TestClient
 
+from app.config import settings
 from app.main import app
 
 client = TestClient(app)
@@ -10,3 +12,13 @@ def test_selects_persona() -> None:
     assert response.cookies.get("bastion_session")
 def test_rejects_unknown_persona() -> None:
     assert client.post("/api/session/unknown").status_code == 404
+
+
+def test_selecting_the_same_persona_issues_distinct_signed_sessions() -> None:
+    responses = [client.post("/api/session/maya") for _ in range(2)]
+    claims = [
+        jwt.decode(response.cookies["bastion_session"], settings.jwt_secret, algorithms=["HS256"])
+        for response in responses
+    ]
+    assert all(payload["sub"] == "maya" for payload in claims)
+    assert claims[0]["jti"] != claims[1]["jti"]
