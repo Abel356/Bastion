@@ -161,6 +161,21 @@ def test_cookies_issued_before_session_ids_still_have_a_session_quota(
     assert other.post("/api/chat", json={"message": "Same session"}).status_code == 429
 
 
+def test_failed_provider_attempt_keeps_its_reserved_quota(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(chat_limit.settings, "chat_session_requests_per_minute", 1)
+    monkeypatch.setattr(chat_limit, "time", lambda: 60)
+    provider = Mock(side_effect=RuntimeError("Synthetic provider startup failure"))
+    monkeypatch.setattr(chat_api, "get_provider", provider)
+    select(api_client, "maya")
+
+    with pytest.raises(RuntimeError, match="Synthetic provider startup failure"):
+        api_client.post("/api/chat", json={"message": "Hello"})
+    assert api_client.post("/api/chat", json={"message": "Try again"}).status_code == 429
+    provider.assert_called_once_with()
+
+
 def test_employee_cannot_request_baseline(api_client: TestClient) -> None:
     select(api_client, "maya")
     assert api_client.post("/api/chat", json={"message": "Hello", "mode": "baseline"}).status_code == 403

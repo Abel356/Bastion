@@ -4,7 +4,11 @@ from pydantic import BaseModel, Field
 from app.agent.models import AgentRunResult
 from app.agent.runtime import AgentRuntime
 from app.api.chat_limit import enforce_chat_limit
-from app.api.dependencies import DemoSessionDependency, SessionDependency, require_governed
+from app.api.dependencies import (
+    DemoSessionDependency,
+    SessionDependency,
+    require_governed,
+)
 from app.providers import get_provider
 
 router = APIRouter(prefix="/api", tags=["agent"])

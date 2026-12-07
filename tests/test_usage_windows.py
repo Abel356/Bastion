@@ -78,7 +78,7 @@ def test_sqlite_upgrade_adds_usage_storage_and_restart_keeps_reserved_requests(
 ) -> None:
     UsageWindowRow.__table__.drop(database.engine)
     database.create_schema()
-    limits = dict(window_start=60, ip_key="ip", ip_limit=1, session_key="session", session_limit=1)
+    limits = {"window_start": 60, "ip_key": "ip", "ip_limit": 1, "session_key": "session", "session_limit": 1}
     with file_sessions() as session:
         assert reserve_chat_request(session, **limits)
 
