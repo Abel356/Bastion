@@ -1,23 +1,58 @@
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from os import getenv
 from threading import Barrier
+from uuid import uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
+from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.schema import CreateSchema, DropSchema
 
+from app.database import build_engine
 from app.models import UsageWindowRow
 from app.repositories.usage import reserve_chat_request
 
 
+@pytest.fixture(params=["sqlite", "postgresql"])
+def usage_sessions(request: pytest.FixtureRequest) -> Iterator[sessionmaker[Session]]:
+    if request.param == "sqlite":
+        yield request.getfixturevalue("file_sessions")
+        return
+
+    url = getenv("BASTION_TEST_POSTGRES_URL")
+    if not url:
+        pytest.skip("Set BASTION_TEST_POSTGRES_URL to a PostgreSQL database with schema creation access")
+    engine = build_engine(url)
+    schema = f"bastion_usage_test_{uuid4().hex}"
+    try:
+        with engine.begin() as connection:
+            connection.execute(CreateSchema(schema))
+
+        @event.listens_for(engine, "begin")
+        def use_test_schema(connection: Connection) -> None:
+            connection.exec_driver_sql(f"SET LOCAL search_path TO {schema}")
+
+        try:
+            UsageWindowRow.__table__.create(engine)
+            yield sessionmaker(engine)
+        finally:
+            with engine.begin() as connection:
+                connection.execute(DropSchema(schema, cascade=True))
+    finally:
+        engine.dispose()
+
+
 @pytest.mark.parametrize("shared_scope", ["ip", "session"])
 def test_concurrent_chat_reservations(
-    file_sessions: sessionmaker[Session], shared_scope: str,
+    usage_sessions: sessionmaker[Session], shared_scope: str,
 ) -> None:
     workers = 8
     barrier = Barrier(workers)
 
     def reserve(index: int) -> bool:
-        with file_sessions() as session:
+        with usage_sessions() as session:
             barrier.wait(timeout=10)
             return reserve_chat_request(
                 session,
@@ -32,6 +67,6 @@ def test_concurrent_chat_reservations(
         admitted = list(executor.map(reserve, range(workers)))
 
     assert sum(admitted) == 2
-    with file_sessions() as session:
+    with usage_sessions() as session:
         assert session.get_one(UsageWindowRow, shared_scope).request_count == 2
         assert session.scalar(select(func.sum(UsageWindowRow.request_count))) == 4
