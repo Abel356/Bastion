@@ -85,6 +85,26 @@ def test_chat_session_limit_rejects_before_model_work_and_resets_on_window_bound
     assert provider.call_count == 2
 
 
+def test_switching_personas_does_not_reset_the_client_ip_limit(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(chat_limit.settings, "chat_session_requests_per_minute", 1)
+    monkeypatch.setattr(chat_limit.settings, "chat_ip_requests_per_minute", 2)
+    monkeypatch.setattr(chat_limit, "time", lambda: 60)
+    monkeypatch.setattr(chat_api, "get_provider", LocalProvider)
+    for persona in ("maya", "jonah"):
+        select(api_client, persona)
+        assert api_client.post("/api/chat", json={"message": "Hello"}).status_code == 200
+
+    select(api_client, "priya")
+    response = api_client.post("/api/chat", json={"message": "Same IP"})
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "60"
+
+    with TestClient(app, client=("192.0.2.11", 50000), cookies=api_client.cookies) as other:
+        assert other.post("/api/chat", json={"message": "Different IP"}).status_code == 200
+
+
 def test_employee_cannot_request_baseline(api_client: TestClient) -> None:
     select(api_client, "maya")
     assert api_client.post("/api/chat", json={"message": "Hello", "mode": "baseline"}).status_code == 403
