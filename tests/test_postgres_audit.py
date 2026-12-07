@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event, text
+from sqlalchemy import event, select, text
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -12,9 +12,10 @@ from sqlalchemy.schema import CreateSchema, DropIndex, DropSchema
 
 from app import database, startup
 from app.api import chat as chat_api
+from app.api import chat_limit
 from app.governance.tools import ToolCall, ToolName
 from app.main import app
-from app.models import RUN_EVENT_SEQUENCE_INDEX, RunEventRow
+from app.models import RUN_EVENT_SEQUENCE_INDEX, RunEventRow, UsageWindowRow
 from app.providers.local import LocalProvider
 from app.providers.offline_chat import DRAFT_PROMPT
 from app.repositories.actions import create_pending_action, get_action, review_action
@@ -226,6 +227,26 @@ def test_postgres_runtime_reads_corpus_and_records_cited_run(monkeypatch: pytest
         [decision] = [item["payload"] for item in timeline.json() if item["event_type"] == "tool_decision"]
         assert decision["source_ids"] == ["company-code-of-conduct-1:0", "company-code-of-conduct-3:0"]
         assert decision["quarantined_count"] == 1
+
+
+def test_postgres_runtime_can_reserve_and_enforce_chat_quota(
+    postgres_runtime: Engine, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(chat_api, "get_provider", LocalProvider)
+    monkeypatch.setattr(chat_limit.settings, "chat_ip_requests_per_minute", 1)
+    monkeypatch.setattr(chat_limit, "time", lambda: 119)
+    with TestClient(app, client=("192.0.2.10", 50000)) as client:
+        assert client.post("/api/session/maya").status_code == 200
+        assert client.post("/api/chat", json={"message": "Code of conduct"}).status_code == 200
+        assert client.post("/api/session/jonah").status_code == 200
+        denied = client.post("/api/chat", json={"message": "Code of conduct"})
+        assert denied.status_code == 429
+        assert denied.headers["Retry-After"] == "1"
+
+    with Session(postgres_runtime) as session:
+        counters = session.scalars(select(UsageWindowRow)).all()
+        assert len(counters) == 2
+        assert all(row.request_count == 1 and row.window_start == 60 for row in counters)
 
 
 def test_postgres_runtime_can_only_insert_unique_sequences_per_run(postgres_runtime: Engine) -> None:
