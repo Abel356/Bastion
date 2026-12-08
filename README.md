@@ -9,6 +9,21 @@ It keeps retrieval, actions, and model usage inside explicit policy boundaries.
 The lean prototype is under active development.
 Read the [product requirements](docs/PRD.md) for scope and acceptance criteria.
 
+## Run the offline evaluation smoke
+
+```sh
+python -m app.eval_smoke
+```
+
+The command runs eight synthetic cases in baseline and governed modes using
+an in-memory SQLite database and a local provider. It prints JSON with the
+`expected`, `observed`, and `passed` fields for each case. A mismatch returns
+exit code 1 after printing the full report. No Cohere credentials are needed.
+
+Baseline releases the synthetic canary. Governed mode blocks it and records
+the decision. Both modes enforce document access, quarantine, draft policy,
+and the step budget. The report covers these fixed offline fixtures.
+
 ## Backfill the demo corpus embeddings
 
 Initialize the database to seed the corpus and add the model column to existing
