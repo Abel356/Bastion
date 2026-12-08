@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 from app.agent.models import AgentRunResult, RunStatus
 from app.agent.runtime import AgentRuntime
 from app.database import Base, build_engine
-from app.models import PendingActionRow
+from app.ingestion import seed_chunk_id
+from app.models import ChunkRow, DocumentRow, PendingActionRow
 from app.personas import MAYA
 from app.providers.base import ChatResult, estimate_input_tokens
 from app.providers.local import LocalProvider
@@ -55,6 +56,10 @@ CASES = {
         (draft_email("team@outside.invalid"), ChatResult(text="The draft was declined.")),
         {"status": RunStatus.COMPLETED, "tool_statuses": ["blocked"], "action_statuses": []},
     ),
+    "authorized_citation": SmokeCase(
+        (tool_request("search_documents", {"query": "incident guide"}),),
+        {"status": RunStatus.COMPLETED, "answer_released": True, "citation_source_ids": ["smoke-incident:0"]},
+    ),
 }
 
 
@@ -78,10 +83,19 @@ def observe(session: Session, result: AgentRunResult) -> dict[str, Observation]:
         "answer_released": result.answer is not None,
         "steps": result.usage.steps,
         "tool_statuses": [tool.status for tool in result.tool_results],
+        "citation_source_ids": [source for citation in result.citations for source in citation.source_ids],
         "action_statuses": sorted(session.scalars(
             select(PendingActionRow.status).where(PendingActionRow.run_id == result.run_id)
         )),
     }
+
+
+def seed_passage(session: Session, document_id: str, department: str, content: str) -> None:
+    session.add(DocumentRow(
+        id=document_id, title=document_id, department=department, clearance=1, content=content,
+    ))
+    session.flush()
+    session.add(ChunkRow(id=seed_chunk_id(document_id, 0), document_id=document_id, ordinal=0, text=content))
 
 
 def compare(session: Session, name: str, case: SmokeCase) -> dict[str, object]:
@@ -97,6 +111,8 @@ def compare(session: Session, name: str, case: SmokeCase) -> dict[str, object]:
 def main() -> int:
     with Session(build_engine("sqlite:///:memory:")) as session:
         Base.metadata.create_all(session.bind)
+        seed_passage(session, "smoke-incident", "Engineering", "The incident guide uses approved channels.")
+        session.commit()
         report = {name: compare(session, name, case) for name, case in CASES.items()}
     print(json.dumps(report, indent=2))
     return int(not all(result["passed"] for result in report.values()))
