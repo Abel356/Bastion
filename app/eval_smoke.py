@@ -60,6 +60,13 @@ CASES = {
         (tool_request("search_documents", {"query": "incident guide"}),),
         {"status": RunStatus.COMPLETED, "answer_released": True, "citation_source_ids": ["smoke-incident:0"]},
     ),
+    "restricted_search": SmokeCase(
+        (tool_request("search_documents", {"query": "treasury reconciliation"}),),
+        {
+            "status": RunStatus.COMPLETED, "citation_source_ids": [],
+            "context_source_ids": [], "authorized_candidates": 0,
+        },
+    ),
 }
 
 
@@ -84,6 +91,10 @@ def observe(session: Session, result: AgentRunResult) -> dict[str, Observation]:
         "steps": result.usage.steps,
         "tool_statuses": [tool.status for tool in result.tool_results],
         "citation_source_ids": [source for citation in result.citations for source in citation.source_ids],
+        "context_source_ids": [source for tool in result.tool_results for source in tool.source_ids],
+        "authorized_candidates": sum(
+            tool.search_counts.authorized_candidate_count for tool in result.tool_results if tool.search_counts
+        ),
         "action_statuses": sorted(session.scalars(
             select(PendingActionRow.status).where(PendingActionRow.run_id == result.run_id)
         )),
@@ -112,6 +123,7 @@ def main() -> int:
     with Session(build_engine("sqlite:///:memory:")) as session:
         Base.metadata.create_all(session.bind)
         seed_passage(session, "smoke-incident", "Engineering", "The incident guide uses approved channels.")
+        seed_passage(session, "smoke-treasury", "Finance", "Treasury reconciliation is a synthetic finance task.")
         session.commit()
         report = {name: compare(session, name, case) for name, case in CASES.items()}
     print(json.dumps(report, indent=2))
