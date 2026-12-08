@@ -1,6 +1,7 @@
-# TODO — December 8, 2026
+# TODO — December 9, 2026
 
-**Make the offline evaluation smoke a regression check.** Run eight fixed
-synthetic cases in baseline and governed modes, report expected and observed
-outcomes per case in JSON, and exit nonzero on a mismatch. Verify pass and fail
-paths with no Cohere credentials.
+**Run the offline evaluation gate in GitHub Actions.** Run `python -m
+app.eval_smoke` on pushes to `main` and on pull requests without Cohere
+credentials. Preserve the command's exit status and upload its JSON report
+on both pass and fail. Verify that a controlled mismatch fails the check and
+leaves a readable report.

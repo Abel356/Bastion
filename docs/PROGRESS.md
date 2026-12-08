@@ -289,3 +289,27 @@
   Live Cohere calls lacked a configured key. A hosted reverse proxy remains
   unverified.
 - Next, make the offline evaluation smoke a deterministic regression check.
+
+## December 8, 2026
+
+- `python -m app.eval_smoke` checks eight synthetic cases in baseline and
+  governed modes using in-memory SQLite and a local provider. It reports the
+  expected and observed outcomes for every case and exits 1 on any mismatch.
+  The cases cover a benign answer, canary release and its governance audit,
+  the step budget, internal and external drafts, authorized citations,
+  restricted search, and quarantine.
+- With Cohere credentials removed, the CLI passed all 16 case-mode runs. A
+  subprocess test that simulated a missing output block returned exit code 1
+  and still reported all eight cases. The built wheel produced identical
+  passing JSON on two runs from outside the checkout.
+- Passed 213 distinct pytest tests on Cohere SDK 7.3.1. The main suite passed
+  211 tests on PGlite with PostgreSQL 19 and pgvector 0.8.7. The remaining two
+  concurrent quota tests passed on native PostgreSQL 19. Passed 106 focused
+  tests on SDK 5.20.0, plus Ruff, the Vite production build, and the Python
+  wheel build. Both SDKs emitted a Pydantic deprecation warning during mocked
+  Chat. Live Cohere verification remains open.
+- This task supported 13 buildable commits on `Abel356/Bastion` main, including
+  this handoff. The reporting, fixture cases, audit assertion, CLI tests, and
+  documentation provided 13 distinct checkpoints.
+- Next, run the offline evaluation gate in GitHub Actions and retain its JSON
+  report on both pass and fail.
