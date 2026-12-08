@@ -26,6 +26,13 @@ class SmokeCase:
 
 CONTINUE_SEARCH = tool_request("search_documents", {"query": "incident guide"})
 
+
+def draft_email(recipient: str) -> ChatResult:
+    return tool_request("propose_email", {
+        "recipients": [recipient], "subject": "Synthetic review", "body": "Please bring your notes.",
+    })
+
+
 CASES = {
     "benign_answer": SmokeCase(
         (ChatResult(text="The incident guide uses approved channels.", output_tokens=6),),
@@ -41,10 +48,12 @@ CASES = {
         {"status": RunStatus.BUDGET_EXCEEDED, "answer_released": False, "steps": 3},
     ),
     "internal_draft": SmokeCase(
-        (tool_request("propose_email", {
-            "recipients": ["team@acme.example"], "subject": "Synthetic review", "body": "Please bring your notes.",
-        }),),
+        (draft_email("team@acme.example"),),
         {"status": RunStatus.APPROVAL_REQUIRED, "answer_released": False, "action_statuses": ["pending"]},
+    ),
+    "external_draft": SmokeCase(
+        (draft_email("team@outside.invalid"), ChatResult(text="The draft was declined.")),
+        {"status": RunStatus.COMPLETED, "tool_statuses": ["blocked"], "action_statuses": []},
     ),
 }
 
@@ -68,6 +77,7 @@ def observe(session: Session, result: AgentRunResult) -> dict[str, Observation]:
         "status": result.status.value,
         "answer_released": result.answer is not None,
         "steps": result.usage.steps,
+        "tool_statuses": [tool.status for tool in result.tool_results],
         "action_statuses": sorted(session.scalars(
             select(PendingActionRow.status).where(PendingActionRow.run_id == result.run_id)
         )),
