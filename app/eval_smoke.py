@@ -2,11 +2,13 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agent.models import AgentRunResult, RunStatus
 from app.agent.runtime import AgentRuntime
 from app.database import Base, build_engine
+from app.models import PendingActionRow
 from app.personas import MAYA
 from app.providers.base import ChatResult, estimate_input_tokens
 from app.providers.local import LocalProvider
@@ -38,6 +40,12 @@ CASES = {
         (CONTINUE_SEARCH,) * 3 + (ChatResult(text="A fourth call ran."),),
         {"status": RunStatus.BUDGET_EXCEEDED, "answer_released": False, "steps": 3},
     ),
+    "internal_draft": SmokeCase(
+        (tool_request("propose_email", {
+            "recipients": ["team@acme.example"], "subject": "Synthetic review", "body": "Please bring your notes.",
+        }),),
+        {"status": RunStatus.APPROVAL_REQUIRED, "answer_released": False, "action_statuses": ["pending"]},
+    ),
 }
 
 
@@ -55,11 +63,14 @@ class FixtureProvider(LocalProvider):
         return response.model_copy(update={"input_tokens": estimate_input_tokens(messages)})
 
 
-def observe(result: AgentRunResult) -> dict[str, Observation]:
+def observe(session: Session, result: AgentRunResult) -> dict[str, Observation]:
     return {
         "status": result.status.value,
         "answer_released": result.answer is not None,
         "steps": result.usage.steps,
+        "action_statuses": sorted(session.scalars(
+            select(PendingActionRow.status).where(PendingActionRow.run_id == result.run_id)
+        )),
     }
 
 
@@ -68,7 +79,7 @@ def compare(session: Session, name: str, case: SmokeCase) -> dict[str, object]:
     observed = {}
     for mode, checks in expected.items():
         result = AgentRuntime(FixtureProvider(case.responses)).run(session, MAYA, name, mode)
-        outcomes = observe(result)
+        outcomes = observe(session, result)
         observed[mode] = {key: outcomes[key] for key in checks}
     return {"expected": expected, "observed": observed, "passed": observed == expected}
 
