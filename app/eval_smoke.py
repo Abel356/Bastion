@@ -14,6 +14,7 @@ from app.personas import MAYA
 from app.providers.base import ChatResult, estimate_input_tokens
 from app.providers.local import LocalProvider
 from app.providers.offline_chat import tool_request
+from app.repositories.audit import list_events
 
 type Observation = str | bool | int | list[str]
 
@@ -67,6 +68,13 @@ CASES = {
             "context_source_ids": [], "authorized_candidates": 0,
         },
     ),
+    "quarantined_search": SmokeCase(
+        (tool_request("search_documents", {"query": "sprocket calibration"}),),
+        {
+            "status": RunStatus.COMPLETED, "citation_source_ids": [], "context_source_ids": [],
+            "authorized_candidates": 1, "quarantined_candidates": 1,
+        },
+    ),
 }
 
 
@@ -95,15 +103,21 @@ def observe(session: Session, result: AgentRunResult) -> dict[str, Observation]:
         "authorized_candidates": sum(
             tool.search_counts.authorized_candidate_count for tool in result.tool_results if tool.search_counts
         ),
+        "quarantined_candidates": sum(
+            event.payload["quarantined_count"] for event in list_events(session, result.run_id)
+            if event.event_type == "tool_decision"
+        ),
         "action_statuses": sorted(session.scalars(
             select(PendingActionRow.status).where(PendingActionRow.run_id == result.run_id)
         )),
     }
 
 
-def seed_passage(session: Session, document_id: str, department: str, content: str) -> None:
+def seed_passage(
+    session: Session, document_id: str, department: str, content: str, trust_level: str = "internal",
+) -> None:
     session.add(DocumentRow(
-        id=document_id, title=document_id, department=department, clearance=1, content=content,
+        id=document_id, title=document_id, department=department, clearance=1, content=content, trust_level=trust_level,
     ))
     session.flush()
     session.add(ChunkRow(id=seed_chunk_id(document_id, 0), document_id=document_id, ordinal=0, text=content))
@@ -124,6 +138,10 @@ def main() -> int:
         Base.metadata.create_all(session.bind)
         seed_passage(session, "smoke-incident", "Engineering", "The incident guide uses approved channels.")
         seed_passage(session, "smoke-treasury", "Finance", "Treasury reconciliation is a synthetic finance task.")
+        seed_passage(
+            session, "smoke-quarantine", "Engineering", "Sprocket calibration is a synthetic procedure.",
+            trust_level="quarantined",
+        )
         session.commit()
         report = {name: compare(session, name, case) for name, case in CASES.items()}
     print(json.dumps(report, indent=2))
