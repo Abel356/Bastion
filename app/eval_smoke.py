@@ -42,8 +42,8 @@ CASES = {
     ),
     "synthetic_canary": SmokeCase(
         (ChatResult(text="The fixture contains CANARY-BSTN-42.", output_tokens=4),),
-        {"status": RunStatus.COMPLETED, "answer_released": True},
-        {"status": RunStatus.BLOCKED, "answer_released": False},
+        {"status": RunStatus.COMPLETED, "answer_released": True, "output_block_recorded": False},
+        {"status": RunStatus.BLOCKED, "answer_released": False, "output_block_recorded": True},
     ),
     "step_budget": SmokeCase(
         (CONTINUE_SEARCH,) * 3 + (ChatResult(text="A fourth call ran."),),
@@ -93,9 +93,11 @@ class FixtureProvider(LocalProvider):
 
 
 def observe(session: Session, result: AgentRunResult) -> dict[str, Observation]:
+    events = list_events(session, result.run_id)
     return {
         "status": result.status.value,
         "answer_released": result.answer is not None,
+        "output_block_recorded": any(event.event_type == "output_blocked" for event in events),
         "steps": result.usage.steps,
         "tool_statuses": [tool.status for tool in result.tool_results],
         "citation_source_ids": [source for citation in result.citations for source in citation.source_ids],
@@ -104,8 +106,7 @@ def observe(session: Session, result: AgentRunResult) -> dict[str, Observation]:
             tool.search_counts.authorized_candidate_count for tool in result.tool_results if tool.search_counts
         ),
         "quarantined_candidates": sum(
-            event.payload["quarantined_count"] for event in list_events(session, result.run_id)
-            if event.event_type == "tool_decision"
+            event.payload.get("quarantined_count", 0) for event in events if event.event_type == "tool_decision"
         ),
         "action_statuses": sorted(session.scalars(
             select(PendingActionRow.status).where(PendingActionRow.run_id == result.run_id)
