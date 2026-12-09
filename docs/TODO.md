@@ -1,7 +1,7 @@
-# TODO — December 9, 2026
+# TODO — December 10, 2026
 
-**Run the offline evaluation gate in GitHub Actions.** Run `python -m
-app.eval_smoke` on pushes to `main` and on pull requests without Cohere
-credentials. Preserve the command's exit status and upload its JSON report
-on both pass and fail. Verify that a controlled mismatch fails the check and
-leaves a readable report.
+**Show the offline evaluation results in the demo.** Add an Evaluation view
+that compares baseline and governed outcomes for the eight synthetic cases.
+Build the bundled JSON from `python -m app.eval_smoke`, label it as a recorded
+offline result, and offer the raw report for download. Verify the view and
+download in the production build without Cohere credentials.

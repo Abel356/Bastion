@@ -313,3 +313,26 @@
   documentation provided 13 distinct checkpoints.
 - Next, run the offline evaluation gate in GitHub Actions and retain its JSON
   report on both pass and fail.
+
+## December 9, 2026
+
+- The Offline evaluation workflow runs on pushes to `main` and pull requests
+  targeting `main`. It runs on Python 3.12 with read-only repository permissions
+  and no Cohere credentials. It preserves the smoke exit status and uploads
+  `eval-smoke.json` as a 14-day artifact after the smoke passes or fails.
+- The first GitHub-hosted run passed. Its downloaded artifact contained all
+  eight passing cases in both modes. The exact workflow command returned exit
+  code 1 locally after a controlled fixture mismatch and left all eight cases
+  readable in JSON. The failure upload and pull request trigger still lack a
+  hosted run. [First GitHub Actions run](https://github.com/Abel356/Bastion/actions/runs/48335272688)
+- Passed actionlint, Ruff, the Vite production build, and the Python wheel
+  build. Two smoke runs from the installed wheel produced identical JSON.
+  Passed 213 pytest tests on Cohere SDK 7.3.1, including PostgreSQL 19 and
+  pgvector 0.8.7 via PGlite and two concurrency tests on native PostgreSQL 19.
+  Passed 87 focused tests on SDK 5.20.0. Both SDKs emitted a Pydantic deprecation
+  warning in mocked Chat.
+- This task supported three buildable commits on `Abel356/Bastion` main,
+  including this handoff. The workflow and artifact form one configuration
+  change, with separate operator documentation and a verification record.
+- Next, display the recorded offline evaluation and make its JSON available
+  for download in the demo.
