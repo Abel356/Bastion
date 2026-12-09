@@ -24,6 +24,12 @@ Baseline releases the synthetic canary. Governed mode blocks it and records
 the decision. Both modes enforce document access, quarantine, draft policy,
 and the step budget. The report covers these fixed offline fixtures.
 
+The [Offline evaluation workflow](.github/workflows/offline-evaluation.yml)
+runs on pushes and pull requests targeting `main`. Once the smoke runs,
+download `offline-evaluation-report` from the run's **Artifacts** section on
+success or failure. GitHub retains the `eval-smoke.json` report for 14 days.
+For a failing case, compare its `expected` and `observed` values in both modes.
+
 ## Backfill the demo corpus embeddings
 
 Initialize the database to seed the corpus and add the model column to existing

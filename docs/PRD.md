@@ -330,7 +330,7 @@ FastAPI monolith ------------------------------------------------+
 - React, TypeScript, Vite, and plain component-level CSS.
 - Pytest for unit and integration tests.
 - Docker Compose for local development.
-- GitHub Actions for lint, tests, build, and an eight-case evaluation smoke test when credentials are available.
+- GitHub Actions for lint, tests, build, and an eight-case offline evaluation smoke test without Cohere credentials.
 
 ### Why a monolith
 
@@ -428,7 +428,7 @@ The prototype is complete when:
 - the poisoned-document scenario produces a visible block and audit trail;
 - a safe internal-email request produces a pending approval card and never sends anything;
 - step, token, and request limits stop abusive runs;
-- `make eval-smoke` works with a configured Cohere key;
+- `python -m app.eval_smoke` runs without Cohere credentials and reports every case on success and failure;
 - the committed final report compares baseline and governed modes;
 - `docker compose up --build` starts a local copy from documented prerequisites;
 - CI passes and the README links the demo, report, architecture, threat model, and video.
