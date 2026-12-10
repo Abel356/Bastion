@@ -1,5 +1,5 @@
 {
   "compilerOptions": {
     "target": "ES2022", "module": "ESNext", "jsx": "react-jsx",
-    "moduleResolution": "bundler", "strict": true, "noEmit": true
+    "moduleResolution": "bundler", "types": ["vite/client"], "strict": true, "noEmit": true
   }, "include": ["src"] }
