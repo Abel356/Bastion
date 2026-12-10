@@ -336,3 +336,30 @@
   change, with separate operator documentation and a verification record.
 - Next, display the recorded offline evaluation and make its JSON available
   for download in the demo.
+
+## December 10, 2026
+
+- Evaluation is available before persona selection. It compares the recorded
+  baseline and governed outcomes for all eight synthetic cases. Each mode
+  matched all eight of its expectations. Baseline released the synthetic
+  canary, while governed mode blocked it. The raw JSON download includes all
+  expected and observed checks. CI compares the bundle with a fresh run.
+- Headless Chrome verified the production FastAPI and Vite build at widths of
+  320, 390, and 1280 pixels without Cohere credentials. Keyboard navigation,
+  all case outcomes, and the download passed. A simulated HTTP 404 showed an
+  error, and a governed-only assertion mismatch changed only that column.
+  Security Audit still required the Security persona.
+- Passed 213 pytest tests on Cohere SDK 7.3.1, with PostgreSQL 19 and pgvector
+  0.8.7 via PGlite and four concurrent quota cases split between SQLite and
+  native PostgreSQL 19. Passed 75 focused tests on SDK 5.20.0, plus Ruff,
+  actionlint, the production frontend build, and the Python wheel build.
+  Both SDKs emitted the existing Pydantic warning during mocked Chat. Live
+  Cohere remains unverified.
+- Two runs from the installed wheel matched the bundled report. The browser
+  download and the hosted CI artifact also matched it byte for byte.
+  [Hosted offline evaluation](https://github.com/Abel356/Bastion/actions/runs/48573410710)
+- This task supported seven buildable commits on `Abel356/Bastion` main,
+  including this handoff. The generated snapshot, consistency check,
+  navigation and download, case comparison, per-mode checks, and documentation
+  formed seven checkpoints.
+- Next, package the offline demo as a one-command Docker Compose setup.

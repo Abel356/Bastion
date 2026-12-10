@@ -1,7 +1,7 @@
-# TODO — December 10, 2026
+# TODO — December 11, 2026
 
-**Show the offline evaluation results in the demo.** Add an Evaluation view
-that compares baseline and governed outcomes for the eight synthetic cases.
-Build the bundled JSON from `python -m app.eval_smoke`, label it as a recorded
-offline result, and offer the raw report for download. Verify the view and
-download in the production build without Cohere credentials.
+**Package the offline Bastion demo for one-command startup.** Add a Docker
+image that serves the production frontend from FastAPI and a Compose setup
+that starts it with PostgreSQL and pgvector. Verify fresh schema and synthetic
+corpus startup, a cited Workspace response, and the recorded Evaluation
+download from the running stack without Cohere credentials.
