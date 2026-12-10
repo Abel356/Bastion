@@ -25,6 +25,8 @@ jobs:
       - name: Run offline evaluation
         id: smoke
         run: python -m app.eval_smoke > "$RUNNER_TEMP/eval-smoke.json"
+      - name: Check the bundled evaluation report
+        run: diff -u web/src/eval-smoke.json "$RUNNER_TEMP/eval-smoke.json"
       - name: Upload JSON report
         if: ${{ !cancelled() && (steps.smoke.outcome == 'success' || steps.smoke.outcome == 'failure') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
