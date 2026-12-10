@@ -19,6 +19,11 @@ textarea { display: block; width: 100%; min-height: 6rem; resize: vertical; marg
 .views { display: flex; flex-wrap: wrap; gap: .45rem; margin: .75rem 0 1rem; }
 .views button[aria-pressed="true"] { border-color: #9df0d3; color: #9df0d3; }
 .evaluation a { color: #9df0d3; }
+.evaluation-comparison { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 1.25rem; text-align: left; }
+.evaluation-comparison caption { text-align: left; margin-bottom: .4rem; }
+.evaluation-comparison th, .evaluation-comparison td { padding: .65rem .35rem; border-bottom: 1px solid #273646; vertical-align: top; overflow-wrap: anywhere; }
+.evaluation-comparison th:first-child { width: 46%; }
+.evaluation-comparison small { display: block; color: #a8b9ca; font-weight: 400; margin-top: .2rem; }
 .audit li, .result li { margin: .65rem 0; }
 .audit li button { text-align: left; overflow-wrap: anywhere; }
 .search-metrics > div { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: .35rem 0; }
