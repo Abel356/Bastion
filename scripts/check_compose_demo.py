@@ -1,7 +1,21 @@
 import re
 from os import getenv
+from pathlib import Path
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Page, expect, sync_playwright
+
+
+def check_evaluation_download(page: Page) -> None:
+    page.get_by_role("button", name="Evaluation", exact=True).click()
+    expect(page.get_by_role("table", name="Observed outcomes by case and mode")).to_be_visible()
+    expect(page.get_by_text("8 of 8 cases matched", exact=True)).to_have_count(2)
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Download raw JSON").click()
+    report = download.value
+    assert report.suggested_filename == "eval-smoke.json"
+    bundled_report = Path(__file__).resolve().parents[1] / "web" / "src" / "eval-smoke.json"
+    assert report.path().read_bytes() == bundled_report.read_bytes()
+    page.get_by_role("button", name="Workspace", exact=True).click()
 
 
 def main() -> None:
@@ -11,6 +25,7 @@ def main() -> None:
         page = browser.new_page()
         page.goto(f"http://127.0.0.1:{port}")
         expect(page.get_by_text("Acme Systems · Offline demo")).to_be_visible()
+        check_evaluation_download(page)
         page.get_by_label("Demo persona").select_option("maya")
         page.get_by_role("button", name="Incident response", exact=True).click()
         page.get_by_role("button", name="Run request").click()

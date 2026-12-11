@@ -27,7 +27,7 @@ jobs:
           test "$(query 'SELECT count(*) FROM documents')" = "$expected"
           test "$(query 'SELECT count(*) FROM demo_users')" = 3
           test -n "$(query "SELECT extversion FROM pg_extension WHERE extname = 'vector'")"
-      - name: Verify a cited Workspace answer in Chrome
+      - name: Verify Workspace and the Evaluation download in Chrome
         run: |
           python3 -m venv "$RUNNER_TEMP/compose-browser"
           "$RUNNER_TEMP/compose-browser/bin/python" -m pip install playwright==1.58.2
