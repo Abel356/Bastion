@@ -1,0 +1,35 @@
+name: Compose demo
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    name: Start the offline demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and start Compose
+        run: docker compose up --build --wait --wait-timeout 120
+      - name: Verify seeded PostgreSQL and pgvector
+        run: |
+          query() { docker compose exec -T db psql -XAt -v ON_ERROR_STOP=1 -U bastion_setup -d bastion -c "$1"; }
+          expected=$(python3 -c 'import json; print(len(json.load(open("corpus/manifest.json"))))')
+          test "$(query 'SELECT count(*) FROM documents')" = "$expected"
+          test "$(query 'SELECT count(*) FROM demo_users')" = 3
+          test -n "$(query "SELECT extversion FROM pg_extension WHERE extname = 'vector'")"
+      - name: Show Compose logs on failure
+        if: ${{ failure() }}
+        run: docker compose logs --no-color
+      - name: Stop Compose
+        if: ${{ always() }}
+        run: docker compose down --volumes
