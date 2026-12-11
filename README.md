@@ -9,6 +9,30 @@ It keeps retrieval, actions, and model usage inside explicit policy boundaries.
 The lean prototype is under active development.
 Read the [product requirements](docs/PRD.md) for scope and acceptance criteria.
 
+## Run the demo with Docker Compose
+
+With Docker running Linux containers and the Compose v2 plugin, start Bastion
+from the repository root:
+
+```sh
+docker compose up --build
+```
+
+Open [Bastion on port 8000](http://127.0.0.1:8000) after the app starts. For a
+cited answer, select **Maya Chen**, choose **Incident response**, and select
+**Run request**. Expand **Sources** to see the cited passage. On **Evaluation**,
+select **Download raw JSON** for the recorded report.
+
+Compose seeds the synthetic corpus on PostgreSQL with pgvector and serves the
+built frontend and API at the same loopback address. The demo uses the offline
+provider without a Cohere key. It uses local development credentials and keeps
+the database port inside the Compose network.
+
+If port 8000 is in use, set `BASTION_PORT=8001` in a local `.env` file and open
+[Bastion on port 8001](http://127.0.0.1:8001). Use `docker compose logs db setup app`
+to inspect a startup failure. `docker compose down` stops the stack and keeps
+the database volume for the next run.
+
 ## Run the offline evaluation smoke
 
 ```sh
