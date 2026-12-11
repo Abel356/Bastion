@@ -1,0 +1,46 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16-bookworm
+    environment:
+      POSTGRES_DB: bastion
+      POSTGRES_USER: bastion_setup
+      POSTGRES_PASSWORD: bastion-local-setup
+    volumes:
+      - bastion-data:/var/lib/postgresql/data
+      - ./docker/demo-init.sql:/docker-entrypoint-initdb.d/demo-init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "bastion_setup", "-d", "bastion"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  setup:
+    build: .
+    image: bastion-demo:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://bastion_setup:bastion-local-setup@db/bastion
+    command: ["python", "-m", "app.startup", "--runtime-role", "bastion_app"]
+
+  app:
+    image: bastion-demo:local
+    pull_policy: never
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql+psycopg://bastion_app:bastion-local-app@db/bastion
+      DATABASE_INITIALIZE_ON_STARTUP: "false"
+      COHERE_API_KEY: ""
+    ports:
+      - "127.0.0.1:${BASTION_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  bastion-data:
