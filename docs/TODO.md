@@ -1,7 +1,7 @@
-# TODO — December 11, 2026
+# TODO — December 12, 2026
 
-**Package the offline Bastion demo for one-command startup.** Add a Docker
-image that serves the production frontend from FastAPI and a Compose setup
-that starts it with PostgreSQL and pgvector. Verify fresh schema and synthetic
-corpus startup, a cited Workspace response, and the recorded Evaluation
-download from the running stack without Cohere credentials.
+**Add a recorded incident-response replay to Workspace.** When Cohere is
+unavailable, let Maya open a bundled synthetic response with its citations
+and a visible **Recorded run** label. Verify that the replay opens after a
+simulated provider outage without sending a new chat request or creating a
+second audit run.

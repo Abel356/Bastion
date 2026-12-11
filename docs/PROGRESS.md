@@ -363,3 +363,25 @@
   navigation and download, case comparison, per-mode checks, and documentation
   formed seven checkpoints.
 - Next, package the offline demo as a one-command Docker Compose setup.
+
+## December 11, 2026
+
+- `docker compose up --build` starts PostgreSQL 16 with pgvector, initializes
+  the schema and synthetic corpus, and serves the production React app and API
+  at `http://127.0.0.1:8000`. The setup job uses the database owner and the app
+  uses a restricted login. The stack uses the offline provider without a key.
+- GitHub Actions verified fresh seeding, restricted audit grants, Maya's cited
+  incident-response answer, and an Evaluation download matching the bundled
+  JSON byte for byte. Recreating the containers kept the corpus and the run.
+  The first browser runs hit an unpublished Playwright version pin. The
+  corrected check passed. [Hosted Compose verification](https://github.com/Abel356/Bastion/actions/runs/48832074854)
+- Passed 213 distinct pytest tests on Cohere SDK 7.3.1. PGlite with PostgreSQL
+  19 and pgvector covered 210 cases, and native PostgreSQL 19 covered three
+  request quota cases. Passed 87 focused tests on SDK 5.20.0, Ruff, actionlint,
+  the Vite build, the Python wheel build, and all 16 offline evaluation checks.
+  Both SDKs emitted the existing Pydantic deprecation warning in mocked Chat.
+  Compose ran on GitHub's Linux runner. Live Cohere calls remain unverified.
+- This task supported nine buildable commits on `main`, including the handoff.
+  The image, stack wiring, startup, browser checks, persistence, dependency
+  correction, and documentation exhausted the natural checkpoints.
+- Next, add a labeled recorded incident-response replay for provider outages.
