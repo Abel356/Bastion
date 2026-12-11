@@ -27,6 +27,11 @@ jobs:
           test "$(query 'SELECT count(*) FROM documents')" = "$expected"
           test "$(query 'SELECT count(*) FROM demo_users')" = 3
           test -n "$(query "SELECT extversion FROM pg_extension WHERE extname = 'vector'")"
+      - name: Verify a cited Workspace answer in Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/compose-browser"
+          "$RUNNER_TEMP/compose-browser/bin/python" -m pip install playwright==1.58.2
+          "$RUNNER_TEMP/compose-browser/bin/python" scripts/check_compose_demo.py
       - name: Show Compose logs on failure
         if: ${{ failure() }}
         run: docker compose logs --no-color
