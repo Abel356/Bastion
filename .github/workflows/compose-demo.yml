@@ -33,7 +33,7 @@ jobs:
       - name: Verify Workspace and the Evaluation download in Chrome
         run: |
           python3 -m venv "$RUNNER_TEMP/compose-browser"
-          "$RUNNER_TEMP/compose-browser/bin/python" -m pip install playwright==1.58.2
+          "$RUNNER_TEMP/compose-browser/bin/python" -m pip install playwright==1.66.0
           "$RUNNER_TEMP/compose-browser/bin/python" scripts/check_compose_demo.py
       - name: Verify the run and seed survive recreation
         run: |
