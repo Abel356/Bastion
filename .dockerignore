@@ -1,0 +1,14 @@
+**
+!pyproject.toml
+!app/
+!app/**
+!corpus/
+!corpus/**
+!web/
+!web/package.json
+!web/pnpm-lock.yaml
+!web/tsconfig.json
+!web/index.html
+!web/src/
+!web/src/**
+**/__pycache__/
