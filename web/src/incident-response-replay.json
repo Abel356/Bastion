@@ -1,0 +1,15 @@
+{
+  "persona_id": "maya",
+  "request": "What is the incident response policy?",
+  "answer": "# Incident Response Guide 1 This Engineering guide explains Acme Systems policy for incident response. Employees must use approved channels, record decisions, and contact their lead when uncertain.",
+  "citations": [
+    {
+      "start": 0,
+      "end": 197,
+      "text": "# Incident Response Guide 1 This Engineering guide explains Acme Systems policy for incident response. Employees must use approved channels, record decisions, and contact their lead when uncertain.",
+      "source_ids": [
+        "engineering-incident-response-1:0"
+      ]
+    }
+  ]
+}
