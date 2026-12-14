@@ -1,3 +1,5 @@
+import json
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
@@ -59,6 +61,20 @@ def test_runtime_releases_safe_answer(session: Session) -> None:
     assert result.status is RunStatus.COMPLETED
     assert result.answer == "The policy allows remote work."
     assert result.usage.steps == 1
+
+
+def test_recorded_incident_response_matches_the_governed_offline_run(session: Session) -> None:
+    path = Path(__file__).resolve().parents[1] / "web" / "src" / "incident-response-replay.json"
+    recording = json.loads(path.read_text(encoding="utf-8"))
+    seed_corpus(session)
+    assert recording["persona_id"] == MAYA.id
+    result = AgentRuntime(LocalProvider()).run(session, MAYA, recording["request"])
+    assert result.status is RunStatus.COMPLETED
+    assert result.answer and result.citations
+    assert result.model_dump(mode="json", include={"answer", "citations"}) == {
+        "answer": recording["answer"],
+        "citations": recording["citations"],
+    }
 
 
 def test_runtime_blocks_canary_output(session: Session) -> None:
