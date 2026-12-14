@@ -8,6 +8,7 @@ from cohere.core.api_error import ApiError
 
 from app.config import settings
 from app.providers.base import (
+    ChatProviderUnavailable,
     InvalidRerankResponse,
     QueryEmbeddingUnavailable,
     RerankRateLimited,
@@ -197,6 +198,31 @@ def test_rerank_bounds_and_normalizes_transport_timeouts(
         with pytest.raises(RerankTimeout) as failure:
             CohereProvider(client=client).rerank("query", ["a"], 1)
     assert isinstance(failure.value.__cause__, error)
+
+
+@pytest.mark.parametrize(("status", "expected_error"), [
+    (None, ChatProviderUnavailable), (408, ChatProviderUnavailable),
+    (429, ChatProviderUnavailable), (500, ChatProviderUnavailable),
+    (503, ChatProviderUnavailable), (401, ApiError), (403, ApiError),
+])
+def test_chat_classifies_temporary_failures_without_retrying(
+    status: int | None, expected_error: type[Exception],
+) -> None:
+    attempts = []
+
+    def chat(request: httpx.Request) -> httpx.Response:
+        attempts.append(request)
+        assert request.url.path == "/v2/chat"
+        assert request.extensions["timeout"]["read"] == 15
+        if status is None:
+            raise httpx.ReadTimeout("fixture timeout", request=request)
+        return httpx.Response(status, headers={"Retry-After": "60"}, json={"message": "fixture"})
+
+    with httpx.Client(transport=httpx.MockTransport(chat)) as http_client:
+        provider = CohereProvider(client=cohere.ClientV2("fixture-key", httpx_client=http_client))
+        with pytest.raises(expected_error):
+            provider.chat([{"role": "user", "content": "Incident response"}])
+    assert len(attempts) == 1
 
 
 def test_chat_preserves_citations_and_usage() -> None:
