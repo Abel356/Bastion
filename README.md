@@ -33,6 +33,15 @@ If port 8000 is in use, set `BASTION_PORT=8001` in a local `.env` file and open
 to inspect a startup failure. `docker compose down` stops the stack and keeps
 the database volume for the next run.
 
+## Replay incident response during a Cohere outage
+
+When Cohere Chat times out, reaches its upstream quota, or becomes temporarily
+unavailable, Maya’s failed Workspace run offers **Open recorded incident
+response**. Expand **Sources** in the **Recorded run** to see the cited
+synthetic Engineering guide. The recording comes from Bastion’s offline
+provider. Opening it uses bundled data and leaves the original failed attempt
+as the only audit run.
+
 ## Run the offline evaluation smoke
 
 ```sh
