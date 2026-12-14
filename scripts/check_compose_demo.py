@@ -47,6 +47,23 @@ def check_recorded_replay(page: Page) -> None:
     expect(replay.get_by_text("engineering-incident-response-1:0", exact=True)).to_be_visible()
     assert requests == []
 
+    replay_trigger = page.get_by_text("Open recorded incident response", exact=True)
+    page.get_by_label("Demo persona").select_option("jonah")
+    expect(replay_trigger).to_have_count(0)
+    page.get_by_role("button", name="Incident response", exact=True).click()
+    page.get_by_role("button", name="Run request").click()
+    expect(page.get_by_role("heading", name="Run result failed")).to_be_visible()
+    expect(replay_trigger).to_have_count(0)
+
+    page.get_by_label("Demo persona").select_option("maya")
+    expect(page.get_by_role("heading", name="Run result failed")).to_have_count(0)
+    page.unroute("**/api/chat", outage)
+    page.route("**/api/chat", lambda route: route.fulfill(status=429, headers={"Retry-After": "1"}))
+    page.get_by_role("button", name="Incident response", exact=True).click()
+    page.get_by_role("button", name="Run request").click()
+    expect(page.get_by_role("alert")).to_have_text("Chat limit reached. Try again in 1 second.")
+    expect(replay_trigger).to_have_count(0)
+
 
 def main() -> None:
     port = getenv("BASTION_PORT", "8000")
