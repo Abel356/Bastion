@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from app.config import settings
 from app.providers.base import (
+    ChatProviderUnavailable,
     ChatResult,
     Citation,
     InvalidRerankResponse,
@@ -138,14 +139,23 @@ class CohereProvider:
         tools: list[dict[str, Any]] | None = None,
         max_tokens: int = 800,
     ) -> ChatResult:
-        response = self.client.chat(
-            model=settings.cohere_chat_model,
-            messages=messages,
-            tools=tools,
-            strict_tools=bool(tools),
-            max_tokens=max_tokens,
-            temperature=0.0,
-        )
+        try:
+            response = self.client.chat(
+                model=settings.cohere_chat_model,
+                messages=messages,
+                tools=tools,
+                strict_tools=bool(tools),
+                max_tokens=max_tokens,
+                temperature=0.0,
+                request_options={"timeout_in_seconds": 15, "max_retries": 0},
+            )
+        except httpx.TransportError as exc:
+            raise ChatProviderUnavailable("Cohere Chat transport failed") from exc
+        except ApiError as exc:
+            status = exc.status_code
+            if status is not None and (status in (408, 429) or 500 <= status < 600):
+                raise ChatProviderUnavailable("Cohere Chat is temporarily unavailable") from exc
+            raise
         content = response.message.content or []
         text = "".join(getattr(item, "text", "") for item in content)
         citations = [self._citation(item) for item in (response.message.citations or [])]

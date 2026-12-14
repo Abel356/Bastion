@@ -11,6 +11,10 @@ class QueryEmbeddingUnavailable(ValueError):
     """Query embedding failed in a way that permits lexical search."""
 
 
+class ChatProviderUnavailable(RuntimeError):
+    """The chat provider could not complete a request due to temporary unavailability."""
+
+
 class InvalidRerankResponse(ValueError):
     """The provider returned a ranking that cannot be used."""
 
