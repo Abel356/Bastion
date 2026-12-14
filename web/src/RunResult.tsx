@@ -1,3 +1,4 @@
+import { RunSources } from './RunSources'
 import type { Run } from './types'
 
 export function RunResult({ run }: { run: Run }) {
@@ -8,9 +9,7 @@ export function RunResult({ run }: { run: Run }) {
     {run.blocked_reason && <p>{run.blocked_reason}</p>}
     {quarantined > 0 && <p className="notice">{quarantined} suspicious {quarantined === 1 ? 'passage' : 'passages'} quarantined before generation.</p>}
     {run.status === 'approval_required' && <p>Switch to Priya Shah and open Audit to review the synthetic draft.</p>}
-    {run.citations.length > 0 && <details><summary>Sources ({run.citations.length})</summary>
-      <ol>{run.citations.map(citation => <li key={`${citation.start}-${citation.end}`}><p>{citation.text}</p><small>{citation.source_ids.join(', ')}</small></li>)}</ol>
-    </details>}
+    <RunSources citations={run.citations} />
     {run.tool_results.length > 0 && <details><summary>Tool decisions ({run.tool_results.length})</summary>
       <ul>{run.tool_results.map((tool, index) => <li key={index}>{tool.name.replaceAll('_', ' ')} · {tool.status.replaceAll('_', ' ')}</li>)}</ul>
     </details>}
