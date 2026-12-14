@@ -15,6 +15,10 @@ class RunStatus(StrEnum):
     FAILED = "failed"
 
 
+class RunFailure(StrEnum):
+    CHAT_PROVIDER_UNAVAILABLE = "chat_provider_unavailable"
+
+
 class AgentRunResult(BaseModel):
     run_id: str
     status: RunStatus
@@ -23,6 +27,7 @@ class AgentRunResult(BaseModel):
     tool_results: list[ToolResult] = Field(default_factory=list)
     usage: BudgetUsage = Field(default_factory=BudgetUsage)
     blocked_reason: str | None = None
+    failure_code: RunFailure | None = None
 
     @property
     def requires_approval(self) -> bool:

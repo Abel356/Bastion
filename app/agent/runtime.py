@@ -8,13 +8,13 @@ from app.agent.messages import (
     parse_tool_call,
     tool_message,
 )
-from app.agent.models import AgentRunResult, RunStatus
+from app.agent.models import AgentRunResult, RunFailure, RunStatus
 from app.domain.identity import Persona
 from app.governance.budget import BudgetExceeded, BudgetLimits, RunBudget
 from app.governance.executor import execute_tool
 from app.governance.scanner import scan_output
 from app.governance.tools import TOOL_SCHEMAS, ToolResult
-from app.providers.base import ChatResult, ModelProvider, estimate_input_tokens
+from app.providers.base import ChatProviderUnavailable, ChatResult, ModelProvider, estimate_input_tokens
 from app.repositories.audit import append_event, finish_run, start_run
 
 
@@ -80,10 +80,17 @@ class AgentRuntime:
                 tool_results=tool_results, blocked_reason=str(exc)
             )
         except Exception as exc:  # noqa: BLE001 - provider failures become audited run failures
-            append_event(session, run.id, "run_failed", {"error_type": type(exc).__name__})
+            failure_code = None
+            failure = {"error_type": type(exc).__name__}
+            reason = "Agent execution failed"
+            if isinstance(exc, ChatProviderUnavailable):
+                failure_code = RunFailure.CHAT_PROVIDER_UNAVAILABLE
+                failure["failure_code"] = failure_code.value
+                reason = "Cohere Chat is temporarily unavailable"
+            append_event(session, run.id, "run_failed", failure)
             return self._finish(
                 session, run, RunStatus.FAILED, budget,
-                tool_results=tool_results, blocked_reason="Agent execution failed"
+                tool_results=tool_results, blocked_reason=reason, failure_code=failure_code
             )
 
     def _record_model_call(
@@ -148,6 +155,7 @@ class AgentRuntime:
         answer: str | None = None, citations: list | None = None,
         tool_results: list[ToolResult] | None = None,
         blocked_reason: str | None = None,
+        failure_code: RunFailure | None = None,
     ) -> AgentRunResult:
         usage = budget.usage
         finish_run(
@@ -157,5 +165,5 @@ class AgentRuntime:
         return AgentRunResult(
             run_id=run.id, status=status, answer=answer,
             citations=citations or [], tool_results=tool_results or [],
-            usage=usage, blocked_reason=blocked_reason
+            usage=usage, blocked_reason=blocked_reason, failure_code=failure_code
         )
