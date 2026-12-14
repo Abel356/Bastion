@@ -385,3 +385,33 @@
   The image, stack wiring, startup, browser checks, persistence, dependency
   correction, and documentation exhausted the natural checkpoints.
 - Next, add a labeled recorded incident-response replay for provider outages.
+
+## December 14, 2026
+
+- After a temporary Cohere Chat failure, Maya can select
+  **Open recorded incident response** in Workspace. The **Recorded run**
+  includes the original incident-response prompt,
+  synthetic answer, and source citation from a governed offline run. The
+  failed live attempt stays in the audit trail. Bastion-specific chat throttling
+  retains its existing retry message.
+- Production Chrome at a 390-pixel viewport exercised the real Cohere SDK
+  against a local HTTP 503 fixture. The SDK made one call. Opening the replay
+  and citation by keyboard sent zero browser requests and left one failed
+  run and two audit events in the database. The hosted Compose browser check
+  also verified the cited offline answer, replay visibility, persona
+  switching, local throttling, and the Evaluation download.
+  [Compose demo](https://github.com/Abel356/Bastion/actions/runs/49354561957)
+- Passed 223 distinct pytest cases with Cohere SDK 7.3.1. PGlite with PostgreSQL
+  19 and pgvector 0.8.7 covered 221 cases. Native PostgreSQL 19 covered two
+  concurrent quota cases. Passed 95 focused tests on SDK 5.20.0, Ruff,
+  actionlint, the production Vite build, and the Python wheel build. The
+  offline evaluation passed all 16 case-mode checks and matched the bundled
+  JSON. Both SDKs emitted the existing Pydantic warning in mocked Chat. Live
+  Cohere remains unverified.
+  [Offline evaluation](https://github.com/Abel356/Bastion/actions/runs/49354562028)
+- This task supported 12 buildable commits on `main`, including this handoff.
+  The distinct checkpoints covered outage handling, API and audit behavior,
+  the isolated recording, shared citations, Workspace integration, positive
+  and negative checks, and documentation.
+- Next, add database readiness for hosted Bastion and connect it to the
+  Compose app health check.

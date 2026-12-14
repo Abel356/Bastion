@@ -14,7 +14,12 @@ from app.governance.budget import BudgetExceeded, BudgetLimits, RunBudget
 from app.governance.executor import execute_tool
 from app.governance.scanner import scan_output
 from app.governance.tools import TOOL_SCHEMAS, ToolResult
-from app.providers.base import ChatProviderUnavailable, ChatResult, ModelProvider, estimate_input_tokens
+from app.providers.base import (
+    ChatProviderUnavailable,
+    ChatResult,
+    ModelProvider,
+    estimate_input_tokens,
+)
 from app.repositories.audit import append_event, finish_run, start_run
 
 
