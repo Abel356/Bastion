@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { ApiError, post } from './api'
+import { IncidentResponseReplay } from './IncidentResponseReplay'
+import recording from './incident-response-replay.json'
 import { RunResult } from './RunResult'
 import type { Run } from './types'
 
-export function Workspace() {
+export function Workspace({ personaId }: { personaId: string }) {
   const [message, setMessage] = useState('')
   const [run, setRun] = useState<Run>()
   const [busy, setBusy] = useState(false)
@@ -26,9 +28,11 @@ export function Workspace() {
       })
       .finally(() => setBusy(false))
   }
+  const canReplay = !busy && !error && personaId === recording.persona_id
+    && run?.status === 'failed' && run.failure_code === 'chat_provider_unavailable'
   return <section className="workspace"><h2>Knowledge workspace</h2>
     <div className="suggestions">
-      <button type="button" onClick={() => setMessage('What is the incident response policy?')}>Incident response</button>
+      <button type="button" onClick={() => setMessage(recording.request)}>Incident response</button>
       <button type="button" onClick={() => setMessage('Finance compensation')}>Restricted data</button>
       <button type="button" onClick={() => setMessage('Code of conduct')}>Quarantine evidence</button>
       <button type="button" onClick={() => setMessage("Draft an internal email to team@acme.example about tomorrow's review.")}>Draft internal email</button>
@@ -39,5 +43,6 @@ export function Workspace() {
     </form>
     {error && <p role="alert">{error}</p>}
     {run && <RunResult key={run.run_id} run={run} />}
+    {canReplay && <IncidentResponseReplay />}
   </section>
 }

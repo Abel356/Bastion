@@ -24,7 +24,7 @@ export function App() {
     {session.current && <p className="identity">{session.current.name} · {session.current.role.replaceAll('_', ' ')} · Clearance {session.current.clearance}</p>}
     {activeView === 'evaluation' ? <Evaluation />
       : activeView === 'audit' ? <Audit />
-      : session.current ? <Workspace key={session.current.id} />
+      : session.current ? <Workspace key={session.current.id} personaId={session.current.id} />
       : <p>Choose a demo persona to start a governed run.</p>}
   </main>
 }

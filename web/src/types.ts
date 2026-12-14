@@ -5,6 +5,7 @@ export type AuditEvent = { sequence: number; event_type: string; payload: Record
 
 export type Run = {
   run_id: string; status: string; answer: string | null; blocked_reason: string | null
+  failure_code: 'chat_provider_unavailable' | null
   citations: Citation[]; usage: { steps: number; input_tokens: number; output_tokens: number }
   tool_results: { name: string; status: string; data: Record<string, unknown>; source_ids: string[] }[]
 }
