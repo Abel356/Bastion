@@ -58,6 +58,35 @@ def test_chat_runs_with_selected_persona(
     assert response.json()["answer"].startswith("Offline demo response:")
 
 
+@pytest.mark.parametrize(("upstream_status", "failure_code"), [
+    (503, "chat_provider_unavailable"), (401, None),
+])
+def test_cohere_failure_remains_one_audited_chat_attempt(
+    api_client: TestClient, session: Session, monkeypatch: pytest.MonkeyPatch,
+    upstream_status: int, failure_code: str | None,
+) -> None:
+    upstream = httpx.MockTransport(
+        lambda request: httpx.Response(upstream_status, json={"message": "private upstream error"})
+    )
+    select(api_client, "maya")
+    with httpx.Client(transport=upstream) as http_client:
+        provider = CohereProvider(client=cohere.ClientV2("fixture-key", httpx_client=http_client))
+        monkeypatch.setattr(chat_api, "get_provider", lambda: provider)
+        response = api_client.post("/api/chat", json={"message": "What is the incident response policy?"})
+
+    assert response.status_code == 200
+    assert "private upstream error" not in response.text
+    result = response.json()
+    assert (result["status"], result["failure_code"], result["answer"]) == ("failed", failure_code, None)
+    assert result["citations"] == []
+    [run] = session.query(AgentRunRow).all()
+    assert (run.id, run.status) == (result["run_id"], "failed")
+    select(api_client, "priya")
+    events = api_client.get(f"/api/audit/runs/{run.id}/events").json()
+    assert [event["event_type"] for event in events] == ["request_received", "run_failed"]
+    assert events[-1]["payload"].get("failure_code") == failure_code
+
+
 def test_chat_validates_message_length(api_client: TestClient) -> None:
     select(api_client, "maya")
     response = api_client.post("/api/chat", json={"message": ""})
