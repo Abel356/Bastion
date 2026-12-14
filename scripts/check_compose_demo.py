@@ -1,8 +1,9 @@
+import json
 import re
 from os import getenv
 from pathlib import Path
 
-from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import Page, Route, expect, sync_playwright
 
 
 def check_evaluation_download(page: Page) -> None:
@@ -16,6 +17,35 @@ def check_evaluation_download(page: Page) -> None:
     bundled_report = Path(__file__).resolve().parents[1] / "web" / "src" / "eval-smoke.json"
     assert report.path().read_bytes() == bundled_report.read_bytes()
     page.get_by_role("button", name="Workspace", exact=True).click()
+
+
+def check_recorded_replay(page: Page) -> None:
+    path = Path(__file__).resolve().parents[1] / "web" / "src" / "incident-response-replay.json"
+    recording = json.loads(path.read_text(encoding="utf-8"))
+    requests = []
+    page.on("request", lambda request: requests.append(request.url))
+
+    def outage(route: Route) -> None:
+        route.fulfill(json={
+            "run_id": "simulated-outage", "status": "failed", "answer": None,
+            "blocked_reason": "Cohere Chat is temporarily unavailable",
+            "failure_code": "chat_provider_unavailable", "citations": [], "tool_results": [],
+            "usage": {"steps": 0, "input_tokens": 0, "output_tokens": 0},
+        })
+
+    page.route("**/api/chat", outage)
+    with page.expect_response("**/api/chat"):
+        page.get_by_role("button", name="Run request").click()
+    expect(page.get_by_role("heading", name="Run result failed")).to_be_visible()
+    expect(page.get_by_role("heading", name="Incident response Recorded run")).to_be_hidden()
+    requests.clear()
+    page.get_by_text("Open recorded incident response", exact=True).press("Enter")
+    expect(page.get_by_role("heading", name="Incident response Recorded run")).to_be_visible()
+    replay = page.locator("details.result")
+    expect(replay.locator(".answer")).to_have_text(recording["answer"])
+    replay.get_by_text("Sources (1)", exact=True).click()
+    expect(replay.get_by_text("engineering-incident-response-1:0", exact=True)).to_be_visible()
+    assert requests == []
 
 
 def main() -> None:
@@ -33,6 +63,7 @@ def main() -> None:
         page.get_by_text(re.compile(r"^Sources \(\d+\)$")).click()
         source_id = re.compile(r"^engineering-incident-response-\d+:\d+$")
         expect(page.get_by_text(source_id)).to_be_visible()
+        check_recorded_replay(page)
 
 
 if __name__ == "__main__":
