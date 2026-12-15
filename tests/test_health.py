@@ -1,5 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
 
 from app import database
 from app.ingestion import seed_corpus, seed_personas
@@ -32,6 +33,19 @@ def test_ready_rejects_an_empty_or_partially_seeded_database(file_sessions, monk
     assert response.status_code == 503
     assert response.json() == {"status": "unavailable"}
     assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_ready_reports_storage_failure_without_failing_liveness(tmp_path, monkeypatch):
+    unavailable_db = (tmp_path / "missing-directory" / "bastion.db").as_posix()
+    engine = database.build_engine(f"sqlite:///{unavailable_db}")
+    monkeypatch.setattr(database, "SessionLocal", sessionmaker(engine))
+    try:
+        response = client.get("/ready")
+        assert response.status_code == 503
+        assert response.json() == {"status": "unavailable"}
+        assert client.get("/health").status_code == 200
+    finally:
+        engine.dispose()
 
 
 def test_runtime_reports_offline_provider(monkeypatch):
