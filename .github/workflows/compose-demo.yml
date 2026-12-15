@@ -53,6 +53,10 @@ jobs:
           test "$(curl --fail --silent --show-error --max-time 5 "$base/health")" = '{"status":"ok"}'
           docker compose up --no-deps --wait --wait-timeout 60 db
           test "$(curl --fail --silent --show-error --retry 5 --retry-delay 1 --max-time 5 "$base/ready")" = '{"status":"ready"}'
+      - name: Verify readiness rejects PostgreSQL with no corpus passages
+        run: |
+          docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U bastion_setup -d bastion -c 'TRUNCATE chunks'
+          test "$(curl --silent --show-error --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ready)" = 503
       - name: Show Compose logs on failure
         if: ${{ failure() }}
         run: docker compose logs --no-color
