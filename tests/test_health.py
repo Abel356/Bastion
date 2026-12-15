@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app import database
@@ -17,6 +18,19 @@ def test_ready_with_seeded_storage(file_sessions, monkeypatch):
     response = client.get("/ready")
     assert response.status_code == 200
     assert response.json() == {"status": "ready"}
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize("seed", [None, seed_personas, seed_corpus])
+def test_ready_rejects_an_empty_or_partially_seeded_database(file_sessions, monkeypatch, seed):
+    monkeypatch.setattr(database, "SessionLocal", file_sessions)
+    if seed is not None:
+        with file_sessions() as session:
+            seed(session)
+
+    response = client.get("/ready")
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}
     assert response.headers["Cache-Control"] == "no-store"
 
 
