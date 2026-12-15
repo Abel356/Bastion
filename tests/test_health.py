@@ -1,9 +1,23 @@
 from fastapi.testclient import TestClient
 
+from app import database
+from app.ingestion import seed_corpus, seed_personas
 from app.main import app
 
 client = TestClient(app)
 def test_health() -> None: assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_ready_with_seeded_storage(file_sessions, monkeypatch):
+    monkeypatch.setattr(database, "SessionLocal", file_sessions)
+    with file_sessions() as session:
+        seed_personas(session)
+        seed_corpus(session)
+
+    response = client.get("/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready"}
+    assert response.headers["Cache-Control"] == "no-store"
 
 
 def test_runtime_reports_offline_provider(monkeypatch):
