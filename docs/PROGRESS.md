@@ -415,3 +415,33 @@
   and negative checks, and documentation.
 - Next, add database readiness for hosted Bastion and connect it to the
   Compose app health check.
+
+## December 15, 2026
+
+- Compose uses `/ready` to check for all three demo personas and at least
+  one chunk linked to an active document through the runtime database login.
+  The endpoint returns HTTP 200 when seeded and HTTP 503 on missing seed data
+  or a database error. `/health` reports process liveness. Tests verified
+  zero Cohere client creation with a configured test key in both states.
+- The hosted PostgreSQL 16 and pgvector stack passed readiness at startup,
+  returned 503 during a database outage, recovered to 200 after restart,
+  and returned 503 after removing corpus chunks from the disposable CI
+  database. Process liveness stayed at 200 during the outage. Chrome passed
+  the cited Workspace answer and Evaluation download, and the seeded data
+  and run survived Compose recreation.
+  [Compose verification](https://github.com/Abel356/Bastion/actions/runs/49600155478)
+- Passed 229 distinct pytest cases on Cohere SDK 7.3.1, with 227 on PGlite
+  PostgreSQL 19 and pgvector 0.8.7. Two concurrency cases failed on the PGlite
+  socket transport and passed on native PostgreSQL 19. Passed 92 focused
+  cases on SDK 5.20.0, Ruff, actionlint, the production Vite build, and the
+  Python wheel build. Two installed-wheel smoke runs matched the bundled
+  report after normalizing Windows line endings. The hosted evaluation
+  passed all 16 case-mode checks, and its artifact matched byte for byte.
+  Both SDKs still emit the mocked Chat Pydantic warning.
+  [Offline evaluation](https://github.com/Abel356/Bastion/actions/runs/49600155517)
+- This task supported ten buildable commits on `main`, including this
+  handoff. The endpoint, regression tests, Compose integration, hosted
+  checks, and documentation exhausted the natural checkpoints. Live Cohere
+  and public hosting remain unverified.
+- Next, add and validate the Render Blueprint for the governed demo with a
+  separately initialized PostgreSQL database and `/ready` as its probe.

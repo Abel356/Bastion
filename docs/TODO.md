@@ -1,6 +1,8 @@
-# TODO — December 15, 2026
+# TODO — December 16, 2026
 
-**Add a database readiness check for hosted Bastion.** Add `/ready` and use it
-for the Compose app health check. Verify that it returns 200 with the seeded
-PostgreSQL database, returns 503 when the database is unavailable or unseeded,
-and makes zero Cohere calls. Preserve `/health` for process liveness.
+**Add a Render Blueprint for the governed demo.** Point the Docker web service
+at `/ready` and a host-managed PostgreSQL runtime connection with startup
+initialization disabled. Document how to prepare and seed the pgvector database
+with the schema owner before starting the restricted web service. Validate the
+Blueprint and verify that its runtime settings start the seeded, cited demo
+using synthetic data and the offline provider.
