@@ -1,8 +1,11 @@
+from unittest.mock import Mock
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
 from app import database
+from app.config import settings
 from app.ingestion import seed_corpus, seed_personas
 from app.main import app
 
@@ -46,6 +49,20 @@ def test_ready_reports_storage_failure_without_failing_liveness(tmp_path, monkey
         assert client.get("/health").status_code == 200
     finally:
         engine.dispose()
+
+
+def test_readiness_skips_cohere_when_a_key_is_configured(file_sessions, monkeypatch):
+    monkeypatch.setattr(database, "SessionLocal", file_sessions)
+    monkeypatch.setattr(settings, "cohere_api_key", "synthetic-test-key")
+    client_factory = Mock(side_effect=AssertionError("Readiness must never create a Cohere client"))
+    monkeypatch.setattr("cohere.ClientV2", client_factory)
+
+    assert client.get("/ready").status_code == 503
+    with file_sessions() as session:
+        seed_personas(session)
+        seed_corpus(session)
+    assert client.get("/ready").status_code == 200
+    client_factory.assert_not_called()
 
 
 def test_runtime_reports_offline_provider(monkeypatch):
