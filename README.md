@@ -33,6 +33,12 @@ If port 8000 is in use, set `BASTION_PORT=8001` in a local `.env` file and open
 to inspect a startup failure. `docker compose down` stops the stack and keeps
 the database volume for the next run.
 
+Compose marks the app healthy when `GET /ready` returns HTTP 200. The probe
+uses the runtime database login to check that all three demo personas and at
+least one chunk in an active document are present. It returns HTTP 503 if the
+database is unavailable or the seed data is missing. Use `GET /health` for
+process liveness. Both endpoints run without contacting Cohere.
+
 ## Replay incident response during a Cohere outage
 
 When Cohere Chat times out, reaches its upstream quota, or becomes temporarily
