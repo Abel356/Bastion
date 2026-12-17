@@ -90,6 +90,19 @@ def staging_origin(value: str) -> str:
     raise ArgumentTypeError("expected an HTTPS origin without credentials, a path, query, or fragment")
 
 
+def check_staging_runtime(page: Page, origin: str) -> None:
+    for path, expected in (
+        ("/ready", {"status": "ready"}),
+        ("/api/runtime", {"provider": "offline"}),
+    ):
+        url = f"{origin}{path}"
+        response = page.goto(url, timeout=60_000)
+        assert response is not None, f"No response from {path}"
+        assert response.url == url and response.request.redirected_from is None, f"Unexpected redirect from {path}"
+        assert response.status == 200, f"{path} returned HTTP {response.status}"
+        assert response.json() == expected, f"{path} did not report {expected}"
+
+
 def main() -> None:
     parser = ArgumentParser(description="Verify the offline Bastion demo in Chrome.")
     parser.add_argument("--staging-url", type=staging_origin, help="HTTPS origin of the offline staging service")
@@ -98,6 +111,8 @@ def main() -> None:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome")
         page = browser.new_page()
+        if staging_url:
+            check_staging_runtime(page, staging_url)
         page.goto(base_url)
         if staging_url:
             expect(page).to_have_url(f"{staging_url}/")
