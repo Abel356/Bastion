@@ -354,9 +354,9 @@ One process is easier to deploy, observe, test, and explain. Service boundaries 
 - Deploy one Dockerized FastAPI web service to Render.
 - Serve the compiled React application from the same service and domain.
 - Use a small hosted Neon Postgres database with pgvector so the database does not expire with an ephemeral web-service filesystem.
-- Store `COHERE_API_KEY`, `DATABASE_URL`, `JWT_SECRET`, and demo limits as host-managed secrets.
-- Apply migrations and idempotent seed logic at startup for the prototype.
-- Expose `/health` without making a model call.
+- Supply the restricted `DATABASE_URL` as a host-managed secret and generate `JWT_SECRET` in Render. The Blueprint starts with the offline provider.
+- Run schema initialization and idempotent synthetic seeding with a separate owner login before deploying the web service.
+- Use `/ready` for Render's HTTP probe and `/health` for process liveness. Both endpoints run without a model call.
 - Add a `render.yaml` Blueprint and a Deploy to Render button to the README.
 
 Render's free web tier can sleep after inactivity. For application pushes, interviews, or a portfolio launch, use an always-on instance temporarily so the three-minute demo does not begin with a cold start.

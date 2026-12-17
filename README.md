@@ -39,6 +39,58 @@ least one chunk in an active document are present. It returns HTTP 503 if the
 database is unavailable or the seed data is missing. Use `GET /health` for
 process liveness. Both endpoints run without contacting Cohere.
 
+## Deploy the offline demo to Render
+
+[render.yaml](render.yaml) defines a Docker web service on Render's Free plan.
+It serves on port 8000, checks `/ready`, generates a session signing secret,
+and keeps Cohere disabled. Free web services can sleep between visits. Prepare
+the database before applying the Blueprint. [Render Blueprint reference](https://render.com/docs/blueprint-spec)
+
+1. Create a dedicated hosted PostgreSQL database, such as a Neon database.
+   Connect using its direct owner connection in `psql` and run the following.
+   `\password` prompts for the new runtime password. On Neon, create this role
+   with SQL to keep it out of administrative roles. [Neon role management](https://neon.com/docs/manage/roles)
+
+   ```sql
+   CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;
+   CREATE SCHEMA bastion;
+   CREATE ROLE bastion_runtime LOGIN;
+   \password bastion_runtime
+   ```
+
+2. Build the Docker image from the repository root. In your setup shell, set
+   `DATABASE_URL` securely to the owner URL with the `postgresql+psycopg://`
+   scheme and the same search path shown in step 3. The command forwards the
+   value from the shell to the setup container.
+
+   ```sh
+   docker build -t bastion-demo:local .
+   docker run --rm --env DATABASE_URL bastion-demo:local python -m app.startup --runtime-role bastion_runtime
+   ```
+
+3. Apply the Blueprint and enter the **runtime** URL when Render prompts for
+   `DATABASE_URL`. Use the direct database hostname, URL-encode the password,
+   and preserve applicable provider connection options. For TLS verification
+   against public system roots, use the following shape. Keep the owner URL in
+   your setup environment. [Neon connection security](https://neon.com/docs/connect/connect-securely)
+
+   ```text
+   postgresql+psycopg://bastion_runtime:ENCODED_PASSWORD@DB_HOST/DB_NAME?sslmode=verify-full&sslrootcert=system&options=-csearch_path%3Dbastion%2Cpublic
+   ```
+
+   [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FAbel356%2FBastion)
+
+4. Open the service's HTTPS URL. Check `/ready` for `{"status":"ready"}` and
+   `/api/runtime` for `{"provider":"offline"}`. Run **Incident response** as
+   **Maya Chen**, open **Sources**, and download the raw JSON from **Evaluation**.
+   If `/ready` returns 503, check the runtime credentials, search path, and the
+   owner setup output. For upgrades, rerun owner setup from the new checkout
+   before deploying the new version manually.
+
+The service currently uses the connecting peer for IP quotas. Visitors routed
+through the same Render proxy can share a quota bucket. Session limits remain
+per signed session.
+
 ## Replay incident response during a Cohere outage
 
 When Cohere Chat times out, reaches its upstream quota, or becomes temporarily
