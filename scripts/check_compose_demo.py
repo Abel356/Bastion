@@ -1,7 +1,9 @@
 import json
 import re
+from argparse import ArgumentParser, ArgumentTypeError
 from os import getenv
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Page, Route, expect, sync_playwright
 
@@ -65,8 +67,7 @@ def check_recorded_replay(page: Page) -> None:
     expect(replay_trigger).to_have_count(0)
 
 
-def check_offline_demo(page: Page, base_url: str) -> None:
-    page.goto(base_url)
+def check_offline_demo(page: Page) -> None:
     expect(page.get_by_text("Acme Systems · Offline demo")).to_be_visible()
     check_evaluation_download(page)
     page.get_by_label("Demo persona").select_option("maya")
@@ -78,13 +79,31 @@ def check_offline_demo(page: Page, base_url: str) -> None:
     expect(page.get_by_text(source_id)).to_be_visible()
 
 
+def staging_origin(value: str) -> str:
+    try:
+        url = urlsplit(value)
+        if (url.scheme == "https" and url.hostname and url.port != 0 and url.username is None
+                and url.path in {"", "/"} and not re.search(r"[\s\\?#]", value)):
+            return f"https://{url.netloc.lower().removesuffix(':443')}"
+    except ValueError:
+        pass
+    raise ArgumentTypeError("expected an HTTPS origin without credentials, a path, query, or fragment")
+
+
 def main() -> None:
-    port = getenv("BASTION_PORT", "8000")
+    parser = ArgumentParser(description="Verify the offline Bastion demo in Chrome.")
+    parser.add_argument("--staging-url", type=staging_origin, help="HTTPS origin of the offline staging service")
+    staging_url = parser.parse_args().staging_url
+    base_url = staging_url or f"http://127.0.0.1:{getenv('BASTION_PORT', '8000')}"
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome")
         page = browser.new_page()
-        check_offline_demo(page, f"http://127.0.0.1:{port}")
-        check_recorded_replay(page)
+        page.goto(base_url)
+        if staging_url:
+            expect(page).to_have_url(f"{staging_url}/")
+        check_offline_demo(page)
+        if not staging_url:
+            check_recorded_replay(page)
 
 
 if __name__ == "__main__":
