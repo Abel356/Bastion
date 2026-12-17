@@ -18,6 +18,32 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Validate the Render Blueprint
+        run: |
+          python3 -m venv "$RUNNER_TEMP/render-blueprint"
+          "$RUNNER_TEMP/render-blueprint/bin/python" -m pip install jsonschema==4.26.0 PyYAML==6.0.3
+          curl --fail --silent --show-error --max-time 30 https://render.com/schema/render.yaml.json -o "$RUNNER_TEMP/render-schema.json"
+          "$RUNNER_TEMP/render-blueprint/bin/python" - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from secrets import token_urlsafe
+
+          from jsonschema import validate
+          from yaml import safe_load
+
+          temporary = Path(os.environ["RUNNER_TEMP"])
+          blueprint = safe_load(Path("render.yaml").read_text())
+          validate(blueprint, json.loads((temporary / "render-schema.json").read_text()))
+          service, = blueprint["services"]
+          assert service["healthCheckPath"] == "/ready"
+          variables = {entry["key"]: entry for entry in service["envVars"]}
+          assert variables["DATABASE_URL"] == {"key": "DATABASE_URL", "sync": False}
+          assert variables["JWT_SECRET"] == {"key": "JWT_SECRET", "generateValue": True}
+          environment = {key: entry["value"] for key, entry in variables.items() if "value" in entry}
+          environment["JWT_SECRET"] = token_urlsafe(32)
+          (temporary / "render-runtime.env").write_text("".join(f"{key}={value}\n" for key, value in environment.items()))
+          PY
       - name: Build and start Compose
         run: docker compose up --build --wait --wait-timeout 120
       - name: Verify seeded PostgreSQL and pgvector
