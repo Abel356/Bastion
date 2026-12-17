@@ -1,8 +1,8 @@
-# TODO — December 16, 2026
+# TODO — December 17, 2026
 
-**Add a Render Blueprint for the governed demo.** Point the Docker web service
-at `/ready` and a host-managed PostgreSQL runtime connection with startup
-initialization disabled. Document how to prepare and seed the pgvector database
-with the schema owner before starting the restricted web service. Validate the
-Blueprint and verify that its runtime settings start the seeded, cited demo
-using synthetic data and the offline provider.
+**Deploy and verify the offline Render staging demo.** Apply the Blueprint in
+an authorized Render workspace with a separately seeded pgvector database and
+the restricted runtime login. Verify HTTPS, `/ready`, Maya’s cited
+incident-response answer, and the Evaluation download from the staging URL.
+Record the URL and smoke evidence. If workspace or database access is missing,
+record the specific access needed to finish the deploy.

@@ -445,3 +445,36 @@
   and public hosting remain unverified.
 - Next, add and validate the Render Blueprint for the governed demo with a
   separately initialized PostgreSQL database and `/ready` as its probe.
+
+## December 16, 2026
+
+- Added a Render Blueprint for the existing Docker image on the Free plan.
+  Render probes `/ready`, generates the session signing secret, and prompts
+  for the restricted PostgreSQL URL. The service disables startup seeding,
+  uses the offline provider, and marks production session cookies `Secure`.
+  The README documents owner setup, TLS, runtime credentials, and manual
+  upgrades and includes the Deploy to Render button.
+- Render's published JSON Schema accepted the Blueprint and rejected an
+  invalid runtime in a local negative check. GitHub Actions started the
+  standalone image with the Blueprint settings and a separate PostgreSQL 16
+  database with pgvector. `/ready` returned 503 before owner seeding and 200
+  afterward. Chrome verified Maya's cited answer and the Evaluation download
+  through the restricted runtime. The first CI run hit a connection reset
+  during container startup. The corrected run retried the liveness probe.
+  [Compose and Render runtime verification](https://github.com/Abel356/Bastion/actions/runs/49947727238)
+- Passed 230 pytest cases with Cohere SDK 7.3.1. The main suite passed 226
+  cases on PGlite with PostgreSQL 19 and pgvector 0.8.7. Four quota
+  concurrency cases passed separately on SQLite and native PostgreSQL 19.
+  Passed 97 focused cases on Cohere SDK 5.20.0, Ruff, actionlint, the Vite
+  build, and the Python wheel. Two installed-wheel smokes and the hosted
+  report matched the bundled evaluation. All 16 case-mode checks passed.
+  Both SDKs still emit the existing Pydantic warning in mocked Chat.
+  [Offline evaluation](https://github.com/Abel356/Bastion/actions/runs/49947727187)
+- This task supported seven buildable commits on `main`, including the
+  handoff. The Blueprint, HTTPS cookie, schema validation, runtime check,
+  setup instructions, and startup retry provided the natural checkpoints.
+  Render workspace validation, the public deploy, Neon TLS connectivity, and
+  live Cohere calls remain unverified. The current IP quota can be shared by
+  visitors routed through the same Render proxy.
+- Next, apply the Blueprint in an authorized workspace and verify the
+  staging demo over HTTPS.
