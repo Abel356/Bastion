@@ -4,6 +4,8 @@ Bastion is a governed enterprise knowledge agent built with Cohere.
 
 It keeps retrieval, actions, and model usage inside explicit policy boundaries.
 
+[Try the live Bastion demo](https://bastion-snsz.onrender.com/)
+
 ## Project status
 
 The lean prototype is under active development.
