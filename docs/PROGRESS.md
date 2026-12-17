@@ -478,3 +478,33 @@
   visitors routed through the same Render proxy.
 - Next, apply the Blueprint in an authorized workspace and verify the
   staging demo over HTTPS.
+
+## December 17, 2026
+
+- Render staging is waiting for access to an authorized workspace and a
+  dedicated pgvector database. The dashboard opened to its sign-in page,
+  the Render connector was uninstalled, and the run had no staging database
+  connection. The public staging URL and hosted database TLS remain unverified.
+- The staging smoke checks the HTTPS certificate, readiness, and the offline
+  provider before submitting one synthetic chat as Maya. It verifies an
+  incident-response citation and compares the Evaluation download with the
+  deployed revision's bundled JSON byte for byte. Compose uses the same
+  browser checks and also exercises the outage replay.
+- Chrome on GitHub Actions verified the staging command against the production
+  image and a separate PostgreSQL 16 database with pgvector over trusted HTTPS.
+  The command failed on `/ready` with HTTP 503 before owner seeding and passed
+  after seeding. Five invalid staging URLs were rejected locally.
+  [Hosted Compose and staging checks](https://github.com/Abel356/Bastion/actions/runs/50120222612)
+- Passed 230 distinct pytest cases on Cohere SDK 7.3.1, with 226 on PGlite
+  PostgreSQL and four quota concurrency cases exercised on SQLite and native
+  PostgreSQL. Passed 108 focused cases on SDK 5.20.0, Ruff, actionlint, the
+  Vite build, and Python wheel packaging. Two wheel runs and the local offline
+  smoke matched the bundled evaluation. Both SDKs emitted the existing mocked
+  Chat Pydantic warning. Live Cohere remains unverified.
+  [Hosted offline evaluation](https://github.com/Abel356/Bastion/actions/runs/50120222642)
+- This task supported seven buildable commits on `main`, including this
+  handoff. The shared browser checks, HTTPS entry point, preflight, trusted
+  TLS verification, unseeded regression, and operator instructions covered
+  the natural implementation boundaries.
+- Next, deploy the Blueprint in the authorized Render workspace and use the
+  staging smoke to verify the public service.

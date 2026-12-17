@@ -1,8 +1,7 @@
-# TODO — December 17, 2026
+# TODO — December 18, 2026
 
-**Deploy and verify the offline Render staging demo.** Apply the Blueprint in
-an authorized Render workspace with a separately seeded pgvector database and
-the restricted runtime login. Verify HTTPS, `/ready`, Maya’s cited
-incident-response answer, and the Evaluation download from the staging URL.
-Record the URL and smoke evidence. If workspace or database access is missing,
-record the specific access needed to finish the deploy.
+**Deploy the offline demo to Render staging.** Use an authorized Render
+workspace and a dedicated pgvector database. Seed the synthetic corpus as the
+database owner, then apply the Blueprint with the restricted runtime URL.
+Run `python scripts/check_compose_demo.py --staging-url <HTTPS origin>` from
+the deployed revision and record the public URL and passing smoke evidence.
