@@ -61,6 +61,24 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/compose-browser"
           "$RUNNER_TEMP/compose-browser/bin/python" -m pip install playwright==1.66.0
           "$RUNNER_TEMP/compose-browser/bin/python" scripts/check_compose_demo.py
+      - name: Verify the Render runtime with a separately seeded database
+        run: |
+          docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U bastion_setup -d bastion -c 'CREATE DATABASE bastion_render'
+          docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U bastion_setup -d bastion_render \
+            -c 'CREATE EXTENSION vector' -c 'CREATE SCHEMA bastion'
+          network=$(docker compose config --format json | python3 -c 'import json, sys; print(json.load(sys.stdin)["networks"]["default"]["name"])')
+          database='@db/bastion_render?options=-csearch_path%3Dbastion%2Cpublic'
+          docker run --detach --name bastion-render-check --network "$network" \
+            --publish 127.0.0.1:8001:8000 --env-file "$RUNNER_TEMP/render-runtime.env" \
+            --env "DATABASE_URL=postgresql+psycopg://bastion_app:bastion-local-app$database" bastion-demo:local
+          trap 'if [ "$?" -ne 0 ]; then docker logs bastion-render-check; fi; docker rm -f bastion-render-check >/dev/null' EXIT
+          base=http://127.0.0.1:8001
+          curl --fail --silent --show-error --retry 8 --retry-connrefused --retry-delay 1 --max-time 5 "$base/health"
+          test "$(curl --silent --show-error --max-time 5 -o /dev/null -w '%{http_code}' "$base/ready")" = 503
+          docker compose run --rm --no-deps -e "DATABASE_URL=postgresql+psycopg://bastion_setup:bastion-local-setup$database" setup
+          test "$(curl --fail --silent --show-error --max-time 5 "$base/ready")" = '{"status":"ready"}'
+          test "$(curl --fail --silent --show-error --max-time 5 "$base/api/runtime")" = '{"provider":"offline"}'
+          BASTION_PORT=8001 "$RUNNER_TEMP/compose-browser/bin/python" scripts/check_compose_demo.py
       - name: Verify the run and seed survive recreation
         run: |
           query() { docker compose exec -T db psql -XAt -v ON_ERROR_STOP=1 -U bastion_setup -d bastion -c "$1"; }
