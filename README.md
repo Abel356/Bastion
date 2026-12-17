@@ -80,12 +80,20 @@ the database before applying the Blueprint. [Render Blueprint reference](https:/
 
    [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FAbel356%2FBastion)
 
-4. Open the service's HTTPS URL. Check `/ready` for `{"status":"ready"}` and
-   `/api/runtime` for `{"provider":"offline"}`. Run **Incident response** as
-   **Maya Chen**, open **Sources**, and download the raw JSON from **Evaluation**.
-   If `/ready` returns 503, check the runtime credentials, search path, and the
-   owner setup output. For upgrades, rerun owner setup from the new checkout
-   before deploying the new version manually.
+4. From the deployed revision's checkout, run the staging smoke with Chrome
+   installed. Replace the example URL with the service's HTTPS origin.
+
+   ```sh
+   python -m pip install playwright==1.66.0
+   python scripts/check_compose_demo.py --staging-url https://bastion-example.onrender.com
+   ```
+
+   The smoke verifies the TLS certificate, `/ready`, offline mode, Maya's
+   incident-response citation, and an Evaluation download matching this checkout
+   byte for byte. It submits one synthetic chat request. If `/ready` returns
+   503, check the runtime credentials, search path, and owner setup output.
+   For upgrades, rerun owner setup from the new checkout before deploying the
+   new version manually.
 
 The service currently uses the connecting peer for IP quotas. Visitors routed
 through the same Render proxy can share a quota bucket. Session limits remain

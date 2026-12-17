@@ -119,6 +119,9 @@ def main() -> None:
         check_offline_demo(page)
         if not staging_url:
             check_recorded_replay(page)
+        browser.close()
+    if staging_url:
+        print(f"Passed at {staging_url}: HTTPS, readiness, offline provider, Maya's citation, and Evaluation JSON.")
 
 
 if __name__ == "__main__":
