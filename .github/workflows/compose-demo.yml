@@ -87,10 +87,16 @@ jobs:
           trap 'if [ "$?" -ne 0 ]; then docker logs bastion-render-check; fi; docker rm -f bastion-render-check >/dev/null' EXIT
           curl() { command curl --cacert "$tls/cert.pem" "$@"; }
           base=https://127.0.0.1:8001
+          smoke() { "$RUNNER_TEMP/compose-browser/bin/python" scripts/check_compose_demo.py --staging-url "$base"; }
           curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 --max-time 5 "$base/health"
-          test "$(curl --silent --show-error --max-time 5 -o /dev/null -w '%{http_code}' "$base/ready")" = 503
+          failure_log="$RUNNER_TEMP/unseeded-staging-smoke.log"
+          if smoke >"$failure_log" 2>&1; then
+            echo 'The staging smoke unexpectedly passed before seeding'
+            exit 1
+          fi
+          grep -Fq 'AssertionError: /ready returned HTTP 503' "$failure_log" || { cat "$failure_log"; exit 1; }
           docker compose run --rm --no-deps -e "DATABASE_URL=postgresql+psycopg://bastion_setup:bastion-local-setup$database" setup
-          "$RUNNER_TEMP/compose-browser/bin/python" scripts/check_compose_demo.py --staging-url "$base"
+          smoke
       - name: Verify the run and seed survive recreation
         run: |
           query() { docker compose exec -T db psql -XAt -v ON_ERROR_STOP=1 -U bastion_setup -d bastion -c "$1"; }
