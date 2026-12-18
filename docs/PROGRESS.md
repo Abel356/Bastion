@@ -508,3 +508,30 @@
   the natural implementation boundaries.
 - Next, deploy the Blueprint in the authorized Render workspace and use the
   staging smoke to verify the public service.
+
+## December 18, 2026
+
+- The public [Render URL](https://bastion-snsz.onrender.com/) returned HTTP 502
+  with `x-render-routing: no-deploy` for the home page, `/health`, `/ready`,
+  and `/api/runtime`. Chrome stopped at `/ready` before sending a chat.
+  A later readiness check returned the same result. This run had no
+  authenticated Render connection, so the deployment and its database remain
+  unverified.
+- Added a backend check on pushes to `main` and pull requests targeting it.
+  The job runs pytest with a disposable PostgreSQL 16 service and pgvector
+  without Cohere credentials. All 230 tests passed, including the 39 database
+  cases skipped by the local SQLite run. The existing mocked Chat Pydantic
+  warning remains. A local run without the test database URL produced a real
+  JUnit skip report that the new guard rejected. The guard accepted a report
+  with an unrelated skip.
+  [Backend test run](https://github.com/Abel356/Bastion/actions/runs/50356655641)
+- Compose and its separately seeded HTTPS runtime check passed. All 16 offline
+  evaluation case-mode results passed, and the downloaded artifact matched the
+  bundle byte for byte. Ruff, the Vite production build, the Python wheel build,
+  and an offline smoke from the wheel outside the checkout passed locally.
+  [Compose](https://github.com/Abel356/Bastion/actions/runs/50356655646)
+  [Offline evaluation](https://github.com/Abel356/Bastion/actions/runs/50356748413)
+- Four buildable commits cover the workflow, missing-database guard, local
+  test instructions, and this handoff. This scope supported four natural
+  checkpoints of the 25-commit target. Next, restore the existing public demo
+  from the authorized Render workspace and record a passing HTTPS smoke.
