@@ -44,7 +44,7 @@ jobs:
             -c 'CREATE EXTENSION vector WITH SCHEMA public'
       - name: Run the backend suite offline
         env:
-          BASTION_TEST_POSTGRES_URL: postgresql+psycopg://bastion_test:bastion-test-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/bastion_test
+          BASTION_TEST_POSTGRES_URL: postgresql+psycopg://bastion_test:bastion-test-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/bastion_test
           COHERE_API_KEY: ''
         run: python -m pytest -q --junitxml="$RUNNER_TEMP/backend-tests.xml"
       - name: Require the PostgreSQL integration tests to run
