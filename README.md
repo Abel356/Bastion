@@ -268,3 +268,14 @@ rollback, and permission errors emitted by PostgreSQL.
 ```sh
 python -m pytest tests/test_postgres_audit.py
 ```
+
+## Run the backend tests
+
+The [backend workflow](.github/workflows/backend-tests.yml) runs the full suite
+on pushes and pull requests targeting `main`, using a disposable PostgreSQL 16
+service with pgvector. It checks SQL access filtering, audit write protections,
+and concurrent quota reservations without Cohere credentials. The job fails
+if the PostgreSQL fixtures skip because `BASTION_TEST_POSTGRES_URL` is missing.
+
+To reproduce the suite locally, set `BASTION_TEST_POSTGRES_URL` to the disposable
+database described above, install `.[dev]`, and run `python -m pytest -q`.
