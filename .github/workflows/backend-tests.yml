@@ -46,4 +46,14 @@ jobs:
         env:
           BASTION_TEST_POSTGRES_URL: postgresql+psycopg://bastion_test:bastion-test-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/bastion_test
           COHERE_API_KEY: ''
-        run: python -m pytest -q
+        run: python -m pytest -q --junitxml="$RUNNER_TEMP/backend-tests.xml"
+      - name: Require the PostgreSQL integration tests to run
+        run: |
+          python - "$RUNNER_TEMP/backend-tests.xml" <<'PY'
+          from sys import argv
+          from xml.etree.ElementTree import parse
+
+          for skipped in parse(argv[1]).iter('skipped'):
+              if 'BASTION_TEST_POSTGRES_URL' in skipped.get('message', ''):
+                  raise SystemExit('PostgreSQL integration tests skipped because the test database URL is missing.')
+          PY
