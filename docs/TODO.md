@@ -1,8 +1,12 @@
-# TODO — December 19, 2026
+# TODO — December 20, 2026
 
-**Restore the public Render demo.** In the authorized Render workspace, inspect
-the deploy events for `bastion-snsz.onrender.com` and resolve the failure that
-left Render returning `502` with `x-render-routing: no-deploy`. Use the seeded
-pgvector database and restricted runtime connection. From the deployed revision,
-run `python scripts/check_compose_demo.py --staging-url https://bastion-snsz.onrender.com`
-and record the deployed commit and passing smoke in `docs/PROGRESS.md`.
+**Verify the exact commit serving the public demo.** In the authorized Render
+workspace, deploy a passing `main` revision containing `X-Bastion-Revision` to
+the existing service. Keep the seeded pgvector database and restricted runtime
+connection in place. From that revision's checkout, run the command below and
+record the verified SHA and result in `docs/PROGRESS.md`.
+
+```sh
+python scripts/check_compose_demo.py --staging-url https://bastion-snsz.onrender.com \
+  --expected-revision "$(git rev-parse HEAD)"
+```

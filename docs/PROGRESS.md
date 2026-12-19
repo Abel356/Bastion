@@ -537,3 +537,31 @@
   This scope supported five natural checkpoints of the 25-commit target. Next,
   restore the existing public demo from the authorized Render workspace and
   record a passing HTTPS smoke.
+
+## December 19, 2026
+
+- The [public demo](https://bastion-snsz.onrender.com/) was serving again.
+  Chrome passed HTTPS readiness, offline provider detection, Maya's
+  incident-response citation, and the byte-for-byte Evaluation download.
+  The public service did not return a commit when checked. This run had no
+  authenticated Render workspace access and did not deploy to it.
+- `/api/runtime` now reports a valid Render commit in `X-Bastion-Revision`
+  with `Cache-Control: no-store`. The HTTPS smoke can require the expected
+  commit and stops before submitting a chat when the header is missing or
+  different. The current public service exercised the missing-header failure.
+- Hosted Chrome verified the exact checkout commit over trusted HTTPS with a
+  separately seeded PostgreSQL 16 and pgvector database. A wrong commit failed
+  and left the audit run count at zero. The unseeded readiness check also
+  returned 503 as expected.
+  [Compose and HTTPS verification](https://github.com/Abel356/Bastion/actions/runs/50496762281)
+- All 234 hosted pytest cases passed, including all PostgreSQL cases, with the
+  existing mocked Cohere Pydantic warning. Ruff, actionlint, the Vite production
+  build, and the installed-wheel smoke passed. The hosted offline evaluation
+  passed all 16 case-mode checks and its artifact matched the bundled JSON.
+  [Backend tests](https://github.com/Abel356/Bastion/actions/runs/50496762232)
+  [Offline evaluation](https://github.com/Abel356/Bastion/actions/runs/50496762211)
+- Five buildable commits cover runtime metadata and its regression test, the
+  staging smoke, hosted HTTPS checks, operator documentation, and this handoff.
+  The feature supported five natural checkpoints of the 25-commit target.
+  Next, deploy a verified `main` revision in the authorized Render workspace
+  and record the public smoke with its exact commit.
