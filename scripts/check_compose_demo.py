@@ -90,7 +90,13 @@ def staging_origin(value: str) -> str:
     raise ArgumentTypeError("expected an HTTPS origin without credentials, a path, query, or fragment")
 
 
-def check_staging_runtime(page: Page, origin: str) -> None:
+def git_revision(value: str) -> str:
+    if re.fullmatch(r"[0-9a-f]{40}", value):
+        return value
+    raise ArgumentTypeError("expected a full 40-character lowercase Git commit SHA")
+
+
+def check_staging_runtime(page: Page, origin: str, expected_revision: str | None) -> None:
     for path, expected in (
         ("/ready", {"status": "ready"}),
         ("/api/runtime", {"provider": "offline"}),
@@ -101,18 +107,26 @@ def check_staging_runtime(page: Page, origin: str) -> None:
         assert response.url == url and response.request.redirected_from is None, f"Unexpected redirect from {path}"
         assert response.status == 200, f"{path} returned HTTP {response.status}"
         assert response.json() == expected, f"{path} did not report {expected}"
+        if path == "/api/runtime" and expected_revision is not None:
+            revision = response.header_value("X-Bastion-Revision")
+            assert revision is not None, "The runtime did not report a deployed Git revision"
+            assert revision == expected_revision, f"The deployed Git revision did not match {expected_revision}"
 
 
 def main() -> None:
     parser = ArgumentParser(description="Verify the offline Bastion demo in Chrome.")
     parser.add_argument("--staging-url", type=staging_origin, help="HTTPS origin of the offline staging service")
-    staging_url = parser.parse_args().staging_url
+    parser.add_argument("--expected-revision", type=git_revision, help="require this deployed Git commit at the staging URL")
+    args = parser.parse_args()
+    staging_url = args.staging_url
+    if args.expected_revision and not staging_url:
+        parser.error("--expected-revision requires --staging-url")
     base_url = staging_url or f"http://127.0.0.1:{getenv('BASTION_PORT', '8000')}"
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel="chrome")
         page = browser.new_page()
         if staging_url:
-            check_staging_runtime(page, staging_url)
+            check_staging_runtime(page, staging_url, args.expected_revision)
         page.goto(base_url)
         if staging_url:
             expect(page).to_have_url(f"{staging_url}/")
@@ -121,6 +135,8 @@ def main() -> None:
             check_recorded_replay(page)
         browser.close()
     if staging_url:
+        if args.expected_revision:
+            print(f"Verified deployed Git revision {args.expected_revision}.")
         print(f"Passed at {staging_url}: HTTPS, readiness, offline provider, Maya's citation, and Evaluation JSON.")
 
 
