@@ -1,3 +1,5 @@
+import re
+from os import getenv
 from pathlib import Path
 
 from fastapi import FastAPI, Response, status
@@ -52,7 +54,11 @@ def ready(session: SessionDependency, response: Response) -> dict[str, str]:
 
 
 @app.get("/api/runtime")
-def runtime_info() -> dict[str, str]:
+def runtime_info(response: Response) -> dict[str, str]:
+    response.headers["Cache-Control"] = "no-store"
+    revision = getenv("RENDER_GIT_COMMIT", "")
+    if re.fullmatch(r"[0-9a-f]{40}", revision):
+        response.headers["X-Bastion-Revision"] = revision
     return {"provider": "cohere" if settings.cohere_api_key else "offline"}
 
 @app.get("/", response_model=None)

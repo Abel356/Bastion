@@ -68,3 +68,14 @@ def test_readiness_skips_cohere_when_a_key_is_configured(file_sessions, monkeypa
 def test_runtime_reports_offline_provider(monkeypatch):
     monkeypatch.setattr("app.main.settings.cohere_api_key", None)
     assert client.get("/api/runtime").json() == {"provider": "offline"}
+
+
+@pytest.mark.parametrize("revision", [None, "abc123", "g" * 40, "a" * 40])
+def test_runtime_only_reports_a_full_render_commit(monkeypatch, revision):
+    if revision is None:
+        monkeypatch.delenv("RENDER_GIT_COMMIT", raising=False)
+    else:
+        monkeypatch.setenv("RENDER_GIT_COMMIT", revision)
+    response = client.get("/api/runtime")
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers.get("X-Bastion-Revision") == ("a" * 40 if revision == "a" * 40 else None)
