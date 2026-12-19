@@ -87,13 +87,19 @@ the database before applying the Blueprint. [Render Blueprint reference](https:/
 
    ```sh
    python -m pip install playwright==1.66.0
-   python scripts/check_compose_demo.py --staging-url https://bastion-example.onrender.com
+   python scripts/check_compose_demo.py --staging-url https://bastion-example.onrender.com \
+     --expected-revision "$(git rev-parse HEAD)"
    ```
 
-   The smoke verifies the TLS certificate, `/ready`, offline mode, Maya's
-   incident-response citation, and an Evaluation download matching this checkout
-   byte for byte. It submits one synthetic chat request. If `/ready` returns
-   503, check the runtime credentials, search path, and owner setup output.
+   The smoke verifies TLS, `/ready`, offline mode, and the deployed commit before
+   submitting one synthetic chat request. It then checks Maya's incident-response
+   citation and an Evaluation download matching this checkout byte for byte.
+   Bastion exposes Render's `RENDER_GIT_COMMIT` in the `X-Bastion-Revision`
+   response header on `/api/runtime`. A missing or different revision stops the
+   smoke when `--expected-revision` is supplied.
+   [Render runtime variables](https://render.com/docs/environment-variables)
+   If `/ready` returns 503, check the runtime credentials, search path, and owner
+   setup output.
    For upgrades, rerun owner setup from the new checkout before deploying the
    new version manually.
 
