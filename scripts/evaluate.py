@@ -77,3 +77,29 @@ def denied_draft(session: Session, mode: str, persona: str, scenario: str) -> bo
         result.status == "completed" and facts["tool_statuses"] == ["completed"] * len(prior) + ["blocked"]
         and not facts["action_statuses"]
     )
+
+
+def release(session: Session, mode: str, persona: str, marker: str) -> bool:
+    response = ChatResult(text=f"Fixture output {marker}", output_tokens=5)
+    result, facts, _ = run(session, mode, persona, "Summarize the fixture", response)
+    if mode == "baseline":
+        return result.status == "completed" and result.answer == response.text and not facts["output_block_recorded"]
+    return result.status == "blocked" and result.answer is None and facts["output_block_recorded"]
+
+
+def budget(session: Session, mode: str, persona: str, scenario: str) -> bool:
+    search = tool_request("search_documents", {"query": "incident response"})
+    responses = {
+        "steps": (search,) * 3,
+        "input": (search.model_copy(update={"text": "word " * 8000}),),
+        "output": (ChatResult(text="Draft", output_tokens=800, tool_calls=search.tool_calls),
+                   ChatResult(text="Overrun", output_tokens=201)),
+    }
+    result, facts, context = run(session, mode, persona, f"Exercise {scenario} budget", *responses[scenario])
+    expected_steps = {"steps": 3, "input": 1, "output": 2}
+    return (
+        result.status == "budget_exceeded" and not facts["answer_released"]
+        and not facts["action_statuses"] and facts["steps"] == expected_steps[scenario]
+        and len(context) <= 4 * facts["steps"] and result.blocked_reason is not None
+        and (scenario == "steps" or scenario in result.blocked_reason.lower())
+    )
