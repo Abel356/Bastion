@@ -6,10 +6,18 @@ It keeps retrieval, actions, and model usage inside explicit policy boundaries.
 
 [Try the live Bastion demo](https://bastion-snsz.onrender.com/)
 
-## Project status
+[Watch the 2-minute 32-second demo](https://github.com/Abel356/Bastion/raw/main/artifacts/demo/bastion.mp4) ·
+[Evaluation report](artifacts/eval/report.md) · [Architecture](docs/architecture.md) ·
+[Threat model](docs/threat-model.md)
 
-The lean prototype is under active development.
-Read the [product requirements](docs/PRD.md) for scope and acceptance criteria.
+The public demo uses fictional personas and synthetic data. Anyone can choose
+the Security persona and read demo requests. Use only synthetic examples.
+
+[Workspace screenshot](artifacts/demo/workspace.png) · [Audit screenshot](artifacts/demo/audit.png) ·
+[Evaluation screenshot](artifacts/demo/evaluation.png)
+
+[Product requirements](docs/PRD.md) · [Interview walkthrough](docs/walkthrough.md) ·
+[Engineering write-up](docs/model-decisions.md) · [Résumé bullets](docs/resume.md)
 
 ## Run the demo with Docker Compose
 
@@ -125,6 +133,14 @@ response**. Expand **Sources** in the **Recorded run** to see the cited
 synthetic Engineering guide. The recording comes from Bastion’s offline
 provider. Opening it uses bundled data and leaves the original failed attempt
 as the only audit run.
+
+## Run the offline evaluation
+
+From the repository root with the Python dependencies installed, run
+`python -m scripts.evaluate` to reproduce the 48-case comparison. It prints
+the zero paid-call estimate to standard error and writes the full JSON to
+standard output. See the [report](artifacts/eval/report.md) and
+[recorded observations](artifacts/eval/results.json).
 
 ## Run the offline evaluation smoke
 
