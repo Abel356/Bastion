@@ -592,3 +592,25 @@
   The single workflow reuses the existing smoke, so the 25-commit target
   exceeded the natural scope. Next, deploy a passing revision in Render and
   record the public verification result.
+
+## December 26, 2026 — Public demo and project deliverables
+
+- Deployed `c51ce9dafef54485f7b2b5457e32395b2a485312` to the existing
+  [Render service](https://dashboard.render.com/web/srv-dci2k2vlot8c73drcisg/deploys/dep-dco2d53tqb8s73egnnb0).
+  The [public Chrome check](https://github.com/Abel356/Bastion/actions/runs/52005942605)
+  verified the exact SHA, HTTPS, readiness, offline mode, Maya's citation,
+  and the bundled Evaluation download.
+- [Backend CI](https://github.com/Abel356/Bastion/actions/runs/52005569178)
+  passed 235 tests with PostgreSQL and pgvector. [Compose](https://github.com/Abel356/Bastion/actions/runs/52005569287)
+  and [offline evaluation](https://github.com/Abel356/Bastion/actions/runs/52005569153)
+  passed. Local Ruff, the production frontend build, and 196 local tests passed.
+  CI covered the 39 PostgreSQL cases skipped locally.
+- Published a [48-case evaluation](../artifacts/eval/report.md) with 128
+  reproducible offline runs and a regression check against the stored evidence.
+  Governed mode blocked all three canary cases. Both modes passed all 24
+  benign tasks. The comparison isolates output release. Live Cohere calls
+  remain unverified.
+- Added a [captioned and narrated demo](../artifacts/demo/bastion.mp4),
+  screenshots, [architecture](architecture.md), [threat model](threat-model.md),
+  [engineering write-up](model-decisions.md), [walkthrough](walkthrough.md),
+  and [résumé bullets](resume.md). The README links every deliverable.

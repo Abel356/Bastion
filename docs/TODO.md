@@ -1,9 +1,9 @@
-# TODO — December 27, 2026
+# Bastion follow-up
 
-**Verify the public Render deployment.** Sign in to the authorized workspace
-and deploy a passing `main` revision to the existing Bastion service using the
-seeded pgvector database and restricted runtime role. Run
-[Verify public demo](https://github.com/Abel356/Bastion/actions/workflows/public-demo.yml)
-from `main` with the full SHA from Render's deploy record. Record the SHA
-and successful run link in `docs/PROGRESS.md` after Chrome verifies HTTPS,
-readiness, offline mode, Maya's citation, and the bundled Evaluation download.
+The public deployment and repository deliverables are complete. See the
+[verified deployment and evaluation](PROGRESS.md#december-26-2026--public-demo-and-project-deliverables).
+
+**Optional live-provider validation.** With an authorized Cohere account and
+an explicit cost budget, run an isolated synthetic incident-response request
+with the configured Chat, Embed and Rerank models. Record the model IDs,
+usage, citation and outcome. Keep the public demo in offline mode.
