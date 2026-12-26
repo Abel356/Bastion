@@ -1,0 +1,42 @@
+name: Verify public demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Full Git commit SHA deployed to the public Render service
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-demo-smoke
+
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      REVISION: ${{ inputs.revision }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the requested main revision
+        shell: bash
+        run: |
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a full lowercase commit SHA'; exit 1; }
+          git merge-base --is-ancestor "$REVISION" HEAD || { echo 'Revision is outside main history'; exit 1; }
+          git switch --detach "$REVISION"
+          test "$(git rev-parse HEAD)" = "$REVISION"
+      - name: Verify the public demo in Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/browser"
+          python="$RUNNER_TEMP/browser/bin/python"
+          "$python" -m pip install playwright==1.66.0
+          "$python" scripts/check_compose_demo.py --staging-url https://bastion-snsz.onrender.com \
+            --expected-revision "$REVISION" >> "$GITHUB_STEP_SUMMARY"
