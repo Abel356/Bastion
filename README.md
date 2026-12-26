@@ -98,6 +98,16 @@ the database before applying the Blueprint. [Render Blueprint reference](https:/
    response header on `/api/runtime`. A missing or different revision stops the
    smoke when `--expected-revision` is supplied.
    [Render runtime variables](https://render.com/docs/environment-variables)
+
+   For the [public Bastion demo](https://bastion-snsz.onrender.com/), you can
+   run [Verify public demo](https://github.com/Abel356/Bastion/actions/workflows/public-demo.yml)
+   from `main` in GitHub Actions. Enter the full lowercase commit SHA from
+   Render's deploy record as `revision`. The workflow checks out that commit
+   from main's history and compares the download with its bundled report.
+   The run summary records the verified SHA on success. A missing or different
+   header stops the check before chat. The workflow runs only on manual request
+   and does not deploy the service.
+
    If `/ready` returns 503, check the runtime credentials, search path, and owner
    setup output.
    For upgrades, rerun owner setup from the new checkout before deploying the
