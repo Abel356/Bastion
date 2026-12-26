@@ -1,12 +1,9 @@
-# TODO — December 20, 2026
+# TODO — December 27, 2026
 
-**Verify the exact commit serving the public demo.** In the authorized Render
-workspace, deploy a passing `main` revision containing `X-Bastion-Revision` to
-the existing service. Keep the seeded pgvector database and restricted runtime
-connection in place. From that revision's checkout, run the command below and
-record the verified SHA and result in `docs/PROGRESS.md`.
-
-```sh
-python scripts/check_compose_demo.py --staging-url https://bastion-snsz.onrender.com \
-  --expected-revision "$(git rev-parse HEAD)"
-```
+**Verify the public Render deployment.** Sign in to the authorized workspace
+and deploy a passing `main` revision to the existing Bastion service using the
+seeded pgvector database and restricted runtime role. Run
+[Verify public demo](https://github.com/Abel356/Bastion/actions/workflows/public-demo.yml)
+from `main` with the full SHA from Render's deploy record. Record the SHA
+and successful run link in `docs/PROGRESS.md` after Chrome verifies HTTPS,
+readiness, offline mode, Maya's citation, and the bundled Evaluation download.

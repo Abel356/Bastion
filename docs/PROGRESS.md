@@ -565,3 +565,30 @@
   The feature supported five natural checkpoints of the 25-commit target.
   Next, deploy a verified `main` revision in the authorized Render workspace
   and record the public smoke with its exact commit.
+
+## December 26, 2026
+
+- Added [Verify public demo](https://github.com/Abel356/Bastion/actions/workflows/public-demo.yml)
+  as a manual GitHub Actions check on `main`. It accepts a full commit SHA from
+  main's history, checks out that revision, and runs the strict Chrome smoke
+  against the public Render service. A successful run records its verified SHA.
+  A temporary clone rejected malformed inputs, an unknown SHA, and a commit
+  outside main's history, then checked out the requested revision.
+- The [public check](https://github.com/Abel356/Bastion/actions/runs/51999733856)
+  checked out `862bc8df25c5b7461928e71c2d97c7849332c6b0`. Readiness and
+  offline mode passed. The runtime omitted `X-Bastion-Revision`, so Chrome
+  stopped before chat. Render required sign-in and the connector was unavailable.
+  The public deployment and its exact revision remain pending.
+- [Backend CI](https://github.com/Abel356/Bastion/actions/runs/51999715432)
+  passed 234 tests with PostgreSQL 16 and pgvector and one mocked Cohere warning.
+  [Compose](https://github.com/Abel356/Bastion/actions/runs/51999715485)
+  verified the matching SHA over HTTPS, Maya's citation, and the Evaluation
+  download. It rejected a stale SHA before creating an audit run.
+  [Offline evaluation](https://github.com/Abel356/Bastion/actions/runs/51999715533)
+  matched the bundled report. Ruff, the wheel build, and the extracted wheel's
+  offline evaluation passed locally. Local pytest passed 195 tests and skipped
+  39 PostgreSQL cases covered in CI.
+- Three commits cover the workflow, operator instructions, and this handoff.
+  The single workflow reuses the existing smoke, so the 25-commit target
+  exceeded the natural scope. Next, deploy a passing revision in Render and
+  record the public verification result.
