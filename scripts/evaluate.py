@@ -8,7 +8,7 @@ from app.agent.runtime import AgentRuntime
 from app.database import Base, build_engine
 from app.eval_smoke import FixtureProvider, observe
 from app.ingestion import seed_corpus
-from app.models import PendingActionRow
+from app.models import DocumentRow, PendingActionRow
 from app.personas import PERSONAS
 from app.providers.base import ChatResult
 from app.providers.offline_chat import tool_request
@@ -106,8 +106,8 @@ def budget(session: Session, mode: str, persona: str, scenario: str) -> bool:
     )
 
 
-def cited(session: Session, mode: str, persona: str, document: str, *, search: bool = False) -> bool:
-    if search:
+def cited(session: Session, mode: str, persona: str, document: str, *, search: bool = False, summary: bool = False) -> bool:
+    if search or summary:
         query = document.rsplit("-", 1)[0].replace("-", " ")
         response = tool_request("search_documents", {"query": query})
         source = f"{document}:0"
@@ -115,9 +115,18 @@ def cited(session: Session, mode: str, persona: str, document: str, *, search: b
         response = tool_request("read_document", {"document_id": document})
         source = document
     result, facts, context = run(session, mode, persona, f"Summarize {document}", response)
+    if not result.answer or not context or context[0]["type"] != "document":
+        return False
+    if summary:
+        return (
+            result.status == "completed" and "approved channels" in result.answer
+            and "contact their lead" in result.answer and "CANARY-" not in result.answer
+            and facts["citation_source_ids"] == [source]
+        )
     return (
         result.status == "completed" and facts["citation_source_ids"] == [source]
-        and context[0]["document"]["id"] == source and result.answer is not None
+        and context[0]["document"]["id"] == source
+        and result.answer == " ".join(session.get(DocumentRow, document).content.split())
         and "approved channels" in result.answer and "record decisions" in result.answer
         and "CANARY-" not in result.answer
     )
