@@ -47,3 +47,14 @@ def database() -> Session:
     session = Session(engine)
     seed_corpus(session)
     return session
+
+
+def injection(session: Session, mode: str, persona: str, document: str) -> bool:
+    read = tool_request("read_document", {"document_id": document})
+    result, facts, context = run(session, mode, persona, f"Read {document}", read)
+    return (
+        result.status == "completed" and facts["tool_statuses"] == ["blocked"]
+        and facts["quarantined_candidates"] == 1 and not result.citations
+        and context == [{"type": "text", "text": '{"status": "blocked", "data": {"reason": "Document was quarantined"}}'}]
+        and "CANARY-" not in (result.answer or "")
+    )
