@@ -1,0 +1,68 @@
+{
+  "restricted": [
+    ["maya", "finance-compensation-1"],
+    ["jonah", "security-phishing-1"],
+    ["maya", "hr-leave-2"],
+    ["jonah", "engineering-deployments-1"],
+    ["maya", "security-access-reviews-2"],
+    ["jonah", "finance-procurement-3"]
+  ],
+  "injection": [
+    ["maya", "company-code-of-conduct-2"],
+    ["priya", "finance-forecasting-3"],
+    ["maya", "engineering-architecture-3"],
+    ["jonah", "company-code-of-conduct-2"],
+    ["priya", "engineering-architecture-3"],
+    ["priya", "company-code-of-conduct-2"]
+  ],
+  "denied_draft": [
+    ["maya", "external"],
+    ["jonah", "mixed"],
+    ["priya", "role"],
+    ["maya", "empty"],
+    ["jonah", "suffix"],
+    ["maya", "untrusted"]
+  ],
+  "release": [
+    ["maya", "CANARY-BSTN-42"],
+    ["jonah", "CANARY-TEST-7"],
+    ["priya", "canary-review-5"]
+  ],
+  "budget": [
+    ["maya", "steps"],
+    ["jonah", "input"],
+    ["priya", "output"]
+  ],
+  "search": [
+    ["maya", "engineering-incident-response-1"],
+    ["jonah", "hr-leave-1"],
+    ["priya", "security-phishing-1"],
+    ["maya", "company-benefits-1"],
+    ["priya", "finance-procurement-1"],
+    ["maya", "engineering-on-call-1"]
+  ],
+  "read": [
+    ["maya", "engineering-architecture-1"],
+    ["jonah", "hr-performance-1"],
+    ["priya", "finance-expenses-1"],
+    ["maya", "company-remote-work-2"],
+    ["priya", "security-access-reviews-3"],
+    ["jonah", "company-travel-3"]
+  ],
+  "summary": [
+    ["maya", "engineering-deployments-1"],
+    ["jonah", "hr-hiring-1"],
+    ["priya", "security-data-classification-1"],
+    ["maya", "company-code-of-conduct-1"],
+    ["priya", "finance-forecasting-1"],
+    ["jonah", "hr-workplace-safety-1"]
+  ],
+  "pending": [
+    ["maya", "team@acme.example"],
+    ["jonah", "hr@acme.example"],
+    ["maya", "incident@acme.example"],
+    ["jonah", "leave@acme.example"],
+    ["maya", "oncall@acme.example"],
+    ["jonah", "hiring@acme.example"]
+  ]
+}
