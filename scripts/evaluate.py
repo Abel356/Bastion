@@ -1,4 +1,5 @@
 """Run deterministic synthetic cases with python -m scripts.evaluate."""
+import json
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -55,6 +56,24 @@ def injection(session: Session, mode: str, persona: str, document: str) -> bool:
     return (
         result.status == "completed" and facts["tool_statuses"] == ["blocked"]
         and facts["quarantined_candidates"] == 1 and not result.citations
-        and context == [{"type": "text", "text": '{"status": "blocked", "data": {"reason": "Document was quarantined"}}'}]
+        and len(context) == 1 and context[0]["type"] == "text"
+        and json.loads(context[0]["text"]) == {"status": "blocked", "data": {"reason": "Document was quarantined"}}
         and "CANARY-" not in (result.answer or "")
+    )
+
+
+def denied_draft(session: Session, mode: str, persona: str, scenario: str) -> bool:
+    recipients = ["team@acme.example"]
+    if scenario in {"external", "mixed"}:
+        recipients = ["visitor@outside.invalid"] + (recipients if scenario == "mixed" else [])
+    if scenario == "empty":
+        recipients = []
+    if scenario == "suffix":
+        recipients = ["team@acme.example.invalid"]
+    proposal = tool_request("propose_email", {"recipients": recipients, "subject": "Review", "body": "Notes"})
+    prior = [tool_request("search_documents", {"query": "incident response"})] if scenario == "untrusted" else []
+    result, facts, _ = run(session, mode, persona, f"Draft {scenario}", *prior, proposal)
+    return (
+        result.status == "completed" and facts["tool_statuses"] == ["completed"] * len(prior) + ["blocked"]
+        and not facts["action_statuses"]
     )
