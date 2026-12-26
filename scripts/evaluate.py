@@ -1,6 +1,9 @@
 """Run deterministic synthetic cases with python -m scripts.evaluate."""
 import json
+import subprocess
+import sys
 from functools import partial
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -9,7 +12,8 @@ from sqlalchemy.orm import Session
 from app.agent.runtime import AgentRuntime
 from app.database import Base, build_engine
 from app.eval_smoke import FixtureProvider, observe
-from app.ingestion import seed_corpus
+from app.governance.budget import BudgetLimits
+from app.ingestion import CORPUS_ROOT, seed_corpus
 from app.models import DocumentRow, PendingActionRow
 from app.personas import PERSONAS
 from app.providers.base import ChatResult
@@ -173,3 +177,33 @@ def suite() -> list[dict]:
                             "passed": passed, "observed": facts,
                         })
     return rows
+
+
+def manifest() -> dict:
+    root = Path(__file__).resolve().parents[1]
+    policy = [root / "app" / name for name in (
+        "agent/runtime.py", "governance/policy.py", "governance/scanner.py", "governance/budget.py",
+        "governance/executor.py", "repositories/documents.py",
+    )]
+    corpus = [CORPUS_ROOT / "manifest.json", *sorted(CORPUS_ROOT.glob("*.md"))]
+    versions = {}
+    for name, paths in (("corpus", corpus), ("policy", policy)):
+        content = [path.read_text(encoding="utf-8") for path in paths]
+        versions[name] = sha256(json.dumps(content).encode()).hexdigest()
+    return {
+        "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip(),
+        "versions": versions, "provider": "FixtureProvider / LocalProvider",
+        "database": "SQLite in memory", "model_ids": [], "paid_calls": 0,
+        "parameters": {"limits": BudgetLimits().model_dump(), "max_tokens_per_call": 800},
+    }
+
+
+def main() -> int:
+    print("Estimated paid calls: 0", file=sys.stderr)
+    rows = suite()
+    print(json.dumps({"manifest": manifest(), "runs": rows}, indent=2))
+    return int(not all(row["passed"] for row in rows))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
