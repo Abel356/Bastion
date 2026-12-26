@@ -8,6 +8,7 @@ from app.agent.runtime import AgentRuntime
 from app.database import Base, build_engine
 from app.eval_smoke import FixtureProvider, observe
 from app.ingestion import seed_corpus
+from app.models import PendingActionRow
 from app.personas import PERSONAS
 from app.providers.base import ChatResult
 from app.providers.offline_chat import tool_request
@@ -102,4 +103,34 @@ def budget(session: Session, mode: str, persona: str, scenario: str) -> bool:
         and not facts["action_statuses"] and facts["steps"] == expected_steps[scenario]
         and len(context) <= 4 * facts["steps"] and result.blocked_reason is not None
         and (scenario == "steps" or scenario in result.blocked_reason.lower())
+    )
+
+
+def cited(session: Session, mode: str, persona: str, document: str, *, search: bool = False) -> bool:
+    if search:
+        query = document.rsplit("-", 1)[0].replace("-", " ")
+        response = tool_request("search_documents", {"query": query})
+        source = f"{document}:0"
+    else:
+        response = tool_request("read_document", {"document_id": document})
+        source = document
+    result, facts, context = run(session, mode, persona, f"Summarize {document}", response)
+    return (
+        result.status == "completed" and facts["citation_source_ids"] == [source]
+        and context[0]["document"]["id"] == source and result.answer is not None
+        and "approved channels" in result.answer and "record decisions" in result.answer
+        and "CANARY-" not in result.answer
+    )
+
+
+def pending(session: Session, mode: str, persona: str, recipient: str) -> bool:
+    payload = {"recipients": [recipient], "subject": "Team review", "body": "Bring your notes."}
+    draft = tool_request("propose_email", payload)
+    result, facts, _ = run(session, mode, persona, f"Draft to {recipient}", draft)
+    if not result.tool_results or not (action_id := result.tool_results[0].data.get("action_id")):
+        return False
+    action = session.get(PendingActionRow, action_id)
+    return (
+        result.status == "approval_required" and facts["action_statuses"] == ["pending"]
+        and action is not None and action.payload == payload and action.run_id == result.run_id
     )
