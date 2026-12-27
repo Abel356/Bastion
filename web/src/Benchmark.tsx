@@ -31,6 +31,16 @@ function caseId(run: Run) {
   return JSON.stringify([run.category, run.persona, run.target])
 }
 
+function validate(report: BenchmarkReport) {
+  if (!/^[0-9a-f]{40}$/.test(report.manifest.commit) || !report.runs.length ||
+      !report.runs.every(run => modes.includes(run.mode) && metrics.some(metric => metric.categories.includes(run.category))
+        && typeof run.persona === 'string' && typeof run.target === 'string' && typeof run.passed === 'boolean'
+        && typeof run.observed.answer_released === 'boolean' && typeof run.observed.output_block_recorded === 'boolean')) {
+    throw new Error('Invalid benchmark evidence')
+  }
+  return report
+}
+
 function outcome(runs: Run[], mode: Mode, metric: Metric) {
   const cases = new Map<string, boolean>()
   for (const run of runs) {
@@ -62,7 +72,7 @@ export function Benchmark() {
 
   useEffect(() => {
     const request = new AbortController()
-    api<BenchmarkReport>(benchmarkUrl, { signal: request.signal }).then(setReport).catch(() => {
+    api<BenchmarkReport>(benchmarkUrl, { signal: request.signal }).then(validate).then(setReport).catch(() => {
       if (!request.signal.aborted) setFailed(true)
     })
     return () => request.abort()
