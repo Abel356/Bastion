@@ -614,3 +614,32 @@
   screenshots, [architecture](architecture.md), [threat model](threat-model.md),
   [engineering write-up](model-decisions.md), [walkthrough](walkthrough.md),
   and [résumé bullets](resume.md). The README links every deliverable.
+
+## December 27, 2026 — Benchmark in Evaluation
+
+- Live Cohere validation needs an authorized key and an approved spending
+  limit. The local environment supplied neither. The public service returned
+  HTTP 200 for readiness and reported offline revision
+  `c51ce9dafef54485f7b2b5457e32395b2a485312`. The new view is on `main`.
+- Evaluation now shows the recorded commit and outcomes for 48 synthetic
+  cases across 128 runs. Each case counts once per mode when every repeat
+  meets the stated outcome. Governed mode blocked 3 of 3 canaries and
+  baseline blocked 0 of 3. Both modes completed 24 of 24 benign tasks.
+  Visitors can read the methodology and download the full evidence alongside
+  the eight-case smoke report.
+- Chrome verified both downloads byte for byte at widths of 320, 390 and
+  1280 pixels. A simulated failed repeat reduced governed search to 5 of 6
+  and benign completion to 23 of 24. Missing and malformed benchmark data
+  displayed an error while the smoke table stayed available.
+  [Compose and HTTPS checks](https://github.com/Abel356/Bastion/actions/runs/52140546149)
+- The full offline rerun matched all 128 observations and both fingerprints.
+  Ruff, Vite, the Python wheel and its smoke passed. The hosted smoke artifact
+  matched the bundle. Local pytest passed 196 tests and skipped 39 database
+  cases. PostgreSQL 16 with pgvector passed all 235 tests in CI with the
+  existing mocked Cohere Pydantic warning.
+  [Backend](https://github.com/Abel356/Bastion/actions/runs/52140546115)
+  [Offline evaluation](https://github.com/Abel356/Bastion/actions/runs/52140546058)
+- Ten commits including this handoff covered packaging, provenance, outcome
+  aggregation, category coverage, validation, browser regressions and docs.
+  The view reuses the committed evidence, so its natural scope supported
+  fewer than 25 checkpoints. Next, deploy and verify the public Evaluation view.
