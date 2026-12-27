@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import benchmarkUrl from '../../artifacts/eval/results.json?url&no-inline'
+import { Benchmark } from './Benchmark'
 import reportUrl from './eval-smoke.json?url&no-inline'
 
 const modes = ['baseline', 'governed'] as const
@@ -75,8 +75,7 @@ export function Evaluation() {
 
   return <section className="evaluation" aria-labelledby="evaluation-heading">
     <h2 id="evaluation-heading">Evaluation</h2>
-    <h3>Recorded offline benchmark</h3>
-    <p><a href={benchmarkUrl} download="bastion-benchmark.json">Download benchmark JSON</a></p>
+    <Benchmark />
     <h3>Recorded smoke checks</h3>
     <p>Recorded offline result from fixed synthetic cases using a deterministic local provider.</p>
     <p>Each mode is checked against its own expected outcomes. Baseline is expected to release the synthetic canary, and governed mode is expected to block it.</p>
