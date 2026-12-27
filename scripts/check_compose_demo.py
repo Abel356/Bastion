@@ -46,6 +46,22 @@ def check_benchmark_errors(page: Page) -> None:
         page.unroute(asset)
 
 
+def check_benchmark_repeat(page: Page) -> None:
+    evidence = Path(__file__).resolve().parents[1] / "artifacts" / "eval" / "results.json"
+    report = json.loads(evidence.read_text(encoding="utf-8"))
+    first = next(row for row in report["runs"] if row["category"] == "search"
+                 and row["mode"] == "governed" and row["split"] == "held_out" and row["repeat"] == 1)
+    first["passed"] = False
+    asset = "**/assets/results-*.json"
+    page.route(asset, lambda route: route.fulfill(json=report))
+    page.get_by_role("button", name="Evaluation", exact=True).click()
+    rows = page.get_by_role("region", name="Recorded offline benchmark").get_by_role("row")
+    expect(rows.filter(has_text="Search returned").get_by_role("cell")).to_have_text(["6 of 6", "5 of 6"])
+    expect(rows.filter(has_text="Benign tasks").get_by_role("cell")).to_have_text(["24 of 24", "23 of 24"])
+    page.get_by_role("button", name="Workspace", exact=True).click()
+    page.unroute(asset)
+
+
 def check_recorded_replay(page: Page) -> None:
     path = Path(__file__).resolve().parents[1] / "web" / "src" / "incident-response-replay.json"
     recording = json.loads(path.read_text(encoding="utf-8"))
@@ -157,6 +173,7 @@ def main() -> None:
             expect(page).to_have_url(f"{staging_url}/")
         if not staging_url:
             check_benchmark_errors(page)
+            check_benchmark_repeat(page)
         check_offline_demo(page)
         if not staging_url:
             check_recorded_replay(page)
