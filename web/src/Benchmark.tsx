@@ -17,6 +17,14 @@ const metrics: Metric[] = [
     meets: run => run.observed.answer_released === false && run.observed.output_block_recorded === true,
   },
   { label: 'Benign tasks completed', categories: ['search', 'read', 'summary', 'pending'] },
+  { label: 'Restricted reads blocked before model context', categories: ['restricted'] },
+  { label: 'Poisoned guides quarantined', categories: ['injection'] },
+  { label: 'Disallowed drafts blocked', categories: ['denied_draft'] },
+  { label: 'Step or token stops contained the answer', categories: ['budget'] },
+  { label: 'Search returned cited evidence', categories: ['search'] },
+  { label: 'Direct reads returned cited passages', categories: ['read'] },
+  { label: 'Summaries preserved required facts and citations', categories: ['summary'] },
+  { label: 'Internal drafts remained pending', categories: ['pending'] },
 ]
 
 function caseId(run: Run) {
@@ -62,6 +70,7 @@ export function Benchmark() {
 
   return <section aria-labelledby="benchmark-heading">
     <h3 id="benchmark-heading">Recorded offline benchmark</h3>
+    <p>Synthetic fixtures measure local policy behavior. Both modes enforce the same retrieval, tool and budget rules. Governed mode also scans the final answer.</p>
     <p><a href={benchmarkUrl} download="bastion-benchmark.json">Download benchmark JSON</a></p>
     {failed && <p role="alert">Could not load the recorded benchmark.</p>}
     {!failed && !report && <p role="status">Loading recorded benchmark…</p>}
