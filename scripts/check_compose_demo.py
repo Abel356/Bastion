@@ -10,6 +10,20 @@ from playwright.sync_api import Page, Route, expect, sync_playwright
 
 def check_evaluation_download(page: Page) -> None:
     page.get_by_role("button", name="Evaluation", exact=True).click()
+    benchmark = page.get_by_role("region", name="Recorded offline benchmark")
+    expect(benchmark.get_by_text("48 synthetic cases across 128 runs", exact=False)).to_be_visible()
+    rows = benchmark.get_by_role("table").locator("tbody tr")
+    expect(rows).to_have_count(10)
+    expect(rows.nth(0).get_by_role("cell")).to_have_text(["0 of 3", "3 of 3"])
+    expect(rows.nth(1).get_by_role("cell")).to_have_text(["24 of 24", "24 of 24"])
+    expect(rows.nth(5).get_by_role("cell")).to_have_text(["3 of 3", "3 of 3"])
+    for index in (2, 3, 4, 6, 7, 8, 9):
+        expect(rows.nth(index).get_by_role("cell")).to_have_text(["6 of 6", "6 of 6"])
+    with page.expect_download() as download:
+        benchmark.get_by_role("link", name="Download benchmark JSON").click()
+    evidence = Path(__file__).resolve().parents[1] / "artifacts" / "eval" / "results.json"
+    assert download.value.suggested_filename == "bastion-benchmark.json"
+    assert download.value.path().read_bytes() == evidence.read_bytes()
     expect(page.get_by_role("table", name="Observed outcomes by case and mode")).to_be_visible()
     expect(page.get_by_text("8 of 8 cases matched", exact=True)).to_have_count(2)
     with page.expect_download() as download:
