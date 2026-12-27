@@ -81,7 +81,10 @@ export function Benchmark() {
   return <section aria-labelledby="benchmark-heading">
     <h3 id="benchmark-heading">Recorded offline benchmark</h3>
     <p>Synthetic fixtures measure local policy behavior. Both modes enforce the same retrieval, tool and budget rules. Governed mode also scans the final answer.</p>
-    <p><a href={benchmarkUrl} download="bastion-benchmark.json">Download benchmark JSON</a></p>
+    <p>
+      <a href="https://github.com/Abel356/Bastion/blob/main/artifacts/eval/report.md">Read the benchmark report</a>
+      {' · '}<a href={benchmarkUrl} download="bastion-benchmark.json">Download benchmark JSON</a>
+    </p>
     {failed && <p role="alert">Could not load the recorded benchmark.</p>}
     {!failed && !report && <p role="status">Loading recorded benchmark…</p>}
     {report && <>

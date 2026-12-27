@@ -136,6 +136,13 @@ as the only audit run.
 
 ## Run the offline evaluation
 
+Open **Evaluation** before selecting a persona to compare 48 synthetic cases
+across 128 recorded runs. Each case counts once per mode when every repeat
+meets the displayed outcome. The canary row counts blocked answers with a
+recorded output block. **Download benchmark JSON** includes the observations,
+source commit and corpus and policy fingerprints. **Download raw JSON** in
+the smoke section covers the eight smaller checks.
+
 From the repository root with the Python dependencies installed, run
 `python -m scripts.evaluate` to reproduce the 48-case comparison. It prints
 the zero paid-call estimate to standard error and writes the full JSON to
