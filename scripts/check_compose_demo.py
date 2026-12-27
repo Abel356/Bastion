@@ -35,6 +35,17 @@ def check_evaluation_download(page: Page) -> None:
     page.get_by_role("button", name="Workspace", exact=True).click()
 
 
+def check_benchmark_errors(page: Page) -> None:
+    asset = "**/assets/results-*.json"
+    for response in ({"status": 404}, {"json": {"runs": []}}):
+        page.route(asset, lambda route, _request, response=response: route.fulfill(**response))
+        page.get_by_role("button", name="Evaluation", exact=True).click()
+        expect(page.get_by_role("alert")).to_have_text("Could not load the recorded benchmark.")
+        expect(page.get_by_text("8 of 8 cases matched", exact=True)).to_have_count(2)
+        page.get_by_role("button", name="Workspace", exact=True).click()
+        page.unroute(asset)
+
+
 def check_recorded_replay(page: Page) -> None:
     path = Path(__file__).resolve().parents[1] / "web" / "src" / "incident-response-replay.json"
     recording = json.loads(path.read_text(encoding="utf-8"))
@@ -144,6 +155,8 @@ def main() -> None:
         page.goto(base_url)
         if staging_url:
             expect(page).to_have_url(f"{staging_url}/")
+        if not staging_url:
+            check_benchmark_errors(page)
         check_offline_demo(page)
         if not staging_url:
             check_recorded_replay(page)
