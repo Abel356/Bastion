@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { Approvals } from './Approvals'
-import type { AuditRun, AuditEvent } from './types'
+import type { AuditRun, AuditEvent, Persona } from './types'
 
 const searchMetrics = [
   ['Authorized matches', 'authorized_candidate_count'],
@@ -53,13 +53,28 @@ function Timeline({ runId }: { runId: string }) {
   </section>
 }
 
-export function Audit() {
+export function Audit({ people }: { people: Persona[] }) {
+  const [persona, setPersona] = useState('')
+  const query = persona ? '?persona=' + encodeURIComponent(persona) : ''
   const [runs, setRuns] = useState<AuditRun[]>([])
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<string>()
   const [revision, setRevision] = useState(0)
-  useEffect(() => { api<AuditRun[]>('/api/audit/runs').then(setRuns).catch(() => setError('Could not load recent runs.')) }, [])
+  useEffect(() => {
+    const request = new AbortController()
+    setSelected(undefined)
+    setError('')
+    setRuns([])
+    api<AuditRun[]>('/api/audit/runs' + query, { signal: request.signal }).then(setRuns).catch(() => {
+      if (!request.signal.aborted) setError('Could not load recent runs.')
+    })
+    return () => request.abort()
+  }, [query])
   return <section className="audit"><h2>Security audit</h2>
+    <label>Run persona <select value={persona} onChange={event => setPersona(event.target.value)}>
+      <option value="">All personas</option>
+      {people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+    </select></label>
     {error && <p role="alert">{error}</p>}
     {!error && runs.length === 0 && <p>No recent runs.</p>}
     <ul>{runs.map(run => <li key={run.id}><button type="button" aria-pressed={selected === run.id} onClick={() => setSelected(run.id)}>{run.user_id} · {run.status.replaceAll('_', ' ')} · {run.request}</button></li>)}</ul>
