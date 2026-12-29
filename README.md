@@ -265,6 +265,29 @@ ORDER BY run_id, sequence;
 Preserve the original database for investigation. Restore a verified copy with
 unique sequences before retrying initialization.
 
+## Filter the Security audit
+
+Run **Quarantine evidence** as Maya, then switch to Priya Shah and open
+**Audit**. Select Maya Chen, **completed** and **Passage quarantined**.
+Open the matching run and expand **Document search** to see the quarantine
+count and the source IDs selected for context. **Clear filters** restores
+the newest runs. Pending approvals stay available throughout.
+
+The Security session can request the same list with
+`GET /api/audit/runs?persona=maya&outcome=completed&defense=quarantined`.
+Omit any filter to search across its values. The database applies all
+supplied conditions before returning up to 50 newest matches. Unknown keys
+and values return HTTP 422.
+
+- `persona` accepts `maya`, `jonah` or `priya`.
+- `outcome` accepts `completed`, `blocked`, `approval_required`,
+  `budget_exceeded` or `failed`.
+- `defense` accepts `quarantined`, `tool_blocked`, `output_blocked`,
+  `budget_stopped`, `approval_requested` or `action_reviewed`.
+
+A blocked tool can precede a completed response. A review adds an event
+to the original run, whose outcome records the request for approval.
+
 ## PostgreSQL audit storage
 
 Database initialization installs an append-only trigger on `run_events` in new
