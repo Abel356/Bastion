@@ -227,6 +227,14 @@ def test_security_can_view_runs(
     assert response.json()[0]["request"] == "Inspect me"
 
 
+def test_filtered_audit_requires_security(api_client: TestClient) -> None:
+    url = "/api/audit/runs?persona=maya&outcome=completed&defense=tool_blocked"
+    assert api_client.get(url).status_code == 401
+    for persona in ("maya", "jonah"):
+        select(api_client, persona)
+        assert api_client.get(url).status_code == 403
+
+
 def test_security_can_view_ordered_events(
     api_client: TestClient, session: Session
 ) -> None:
