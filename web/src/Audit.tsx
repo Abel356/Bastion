@@ -88,22 +88,27 @@ export function Audit({ people }: { people: Persona[] }) {
 }
 
 function RunList({ query, revision }: { query: string; revision: number }) {
-  const [runs, setRuns] = useState<AuditRun[]>([])
+  const [runs, setRuns] = useState<AuditRun[]>()
+  const reviewRevision = query.includes('defense=action_reviewed') ? revision : 0
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<string>()
   useEffect(() => {
     const request = new AbortController()
+    setError('')
+    setRuns(undefined)
     api<AuditRun[]>('/api/audit/runs' + query, { signal: request.signal }).then(result => {
       if (!request.signal.aborted) setRuns(result)
     }).catch(() => {
       if (!request.signal.aborted) setError('Could not load recent runs.')
     })
     return () => request.abort()
-  }, [query])
+  }, [query, reviewRevision])
   return <>
     {error && <p role="alert">{error}</p>}
-    {!error && runs.length === 0 && <p>No recent runs.</p>}
-    <ul>{runs.map(run => <li key={run.id}><button type="button" aria-pressed={selected === run.id} onClick={() => setSelected(run.id)}>{run.user_id} · {run.status.replaceAll('_', ' ')} · {run.request}</button></li>)}</ul>
-    {selected && <Timeline key={`${selected}:${revision}`} runId={selected} />}
+    {!error && <p role="status">{!runs ? 'Loading runs…' : runs.length
+      ? `Showing ${runs.length} ${runs.length === 1 ? 'run' : 'runs'}`
+      : query ? 'No runs match these filters.' : 'No recent runs.'}</p>}
+    <ul>{runs?.map(run => <li key={run.id}><button type="button" aria-pressed={selected === run.id} onClick={() => setSelected(run.id)}>{run.user_id} · {run.status.replaceAll('_', ' ')} · {run.request}</button></li>)}</ul>
+    {selected && runs?.some(run => run.id === selected) && <Timeline key={`${selected}:${revision}`} runId={selected} />}
   </>
 }
