@@ -228,6 +228,12 @@ def test_postgres_runtime_reads_corpus_and_records_cited_run(monkeypatch: pytest
         assert decision["source_ids"] == ["company-code-of-conduct-1:0", "company-code-of-conduct-3:0"]
         assert decision["quarantined_count"] == 1
 
+        filters = {"persona": "maya", "outcome": "completed", "defense": "quarantined"}
+        matches = client.get("/api/audit/runs", params=filters)
+        assert [item["id"] for item in matches.json()] == [run["run_id"]]
+        for key, value in (("persona", "jonah"), ("outcome", "blocked"), ("defense", "tool_blocked")):
+            assert client.get("/api/audit/runs", params=filters | {key: value}).json() == []
+
 
 def test_postgres_runtime_can_reserve_and_enforce_chat_quota(
     postgres_runtime: Engine, monkeypatch: pytest.MonkeyPatch,
