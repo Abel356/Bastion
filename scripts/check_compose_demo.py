@@ -120,6 +120,29 @@ def check_offline_demo(page: Page) -> None:
     expect(page.get_by_text(source_id)).to_be_visible()
 
 
+def check_audit_filters(page: Page) -> None:
+    page.get_by_role("button", name="Quarantine evidence").click()
+    page.get_by_role("button", name="Run request").click()
+    expect(page.get_by_text("1 suspicious passage quarantined before generation.")).to_be_visible()
+    page.get_by_label("Demo persona").select_option("priya")
+    page.get_by_role("button", name="Audit").click()
+    page.get_by_label("Run persona").select_option("maya")
+    page.get_by_label("Outcome").select_option("completed")
+    page.get_by_label("Defense event").select_option("quarantined")
+    match = page.get_by_role("button", name="maya · completed · Code of conduct")
+    expect(page.get_by_role("status")).to_have_text("Showing 1 run")
+    match.click()
+    expect(page.get_by_text("Document search", exact=True)).to_be_visible()
+    page.get_by_label("Outcome").select_option("blocked")
+    expect(page.get_by_text("No runs match these filters.")).to_be_visible()
+    expect(page.get_by_text("Run timeline")).to_have_count(0)
+    page.get_by_role("button", name="Clear filters").click()
+    expect(match).to_be_visible()
+    page.get_by_role("button", name="Workspace").click()
+    page.get_by_label("Demo persona").select_option("maya")
+    expect(page.get_by_role("button", name="Incident response")).to_be_visible()
+
+
 def staging_origin(value: str) -> str:
     try:
         url = urlsplit(value)
@@ -176,6 +199,7 @@ def main() -> None:
             check_benchmark_repeat(page)
         check_offline_demo(page)
         if not staging_url:
+            check_audit_filters(page)
             check_recorded_replay(page)
         browser.close()
     if staging_url:
