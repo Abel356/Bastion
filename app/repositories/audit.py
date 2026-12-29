@@ -1,3 +1,4 @@
+from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import func, select
@@ -26,15 +27,25 @@ def list_events(session: Session, run_id: str) -> list[RunEventRow]:
     return list(session.scalars(statement))
 
 
+class DefenseEvent(StrEnum):
+    OUTPUT_BLOCKED = "output_blocked"
+    BUDGET_STOPPED = "budget_stopped"
+
+
 def list_recent_runs(
     session: Session, limit: int = 50, *, persona: str | None = None,
-    outcome: str | None = None,
+    outcome: str | None = None, defense: DefenseEvent | None = None,
 ) -> list[AgentRunRow]:
     statement = select(AgentRunRow)
     if persona is not None:
         statement = statement.where(AgentRunRow.user_id == persona)
     if outcome is not None:
         statement = statement.where(AgentRunRow.status == outcome)
+    if defense is not None:
+        match = select(RunEventRow.id).where(
+            RunEventRow.run_id == AgentRunRow.id, RunEventRow.event_type == defense
+        )
+        statement = statement.where(match.exists())
     recent = statement.order_by(AgentRunRow.created_at.desc(), AgentRunRow.id).limit(limit)
     return list(session.scalars(recent))
 
