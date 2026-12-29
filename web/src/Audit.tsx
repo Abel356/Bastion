@@ -57,6 +57,12 @@ export function Audit({ people }: { people: Persona[] }) {
   const [persona, setPersona] = useState('')
   const [outcome, setOutcome] = useState('')
   const [defense, setDefense] = useState('')
+  function clearFilters() {
+    setPersona('')
+    setOutcome('')
+    setDefense('')
+  }
+
   const filters = new URLSearchParams()
   if (persona) filters.set('persona', persona)
   if (outcome) filters.set('outcome', outcome)
@@ -83,6 +89,7 @@ export function Audit({ people }: { people: Persona[] }) {
       <option value="approval_requested">Approval requested</option>
       <option value="action_reviewed">Action reviewed</option>
     </select></label>
+      <button type="button" disabled={!query} onClick={clearFilters}>Clear filters</button>
     </div>
     <RunList key={query} query={query} revision={revision} />
     <Approvals onDecision={() => setRevision(current => current + 1)} />
