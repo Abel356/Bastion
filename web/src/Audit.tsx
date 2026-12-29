@@ -64,6 +64,7 @@ export function Audit({ people }: { people: Persona[] }) {
   const query = filters.size ? '?' + filters.toString() : ''
   const [revision, setRevision] = useState(0)
   return <section className="audit"><h2>Security audit</h2>
+    <div role="group" aria-label="Run filters" className="audit-filters">
     <label>Run persona <select value={persona} onChange={event => setPersona(event.target.value)}>
       <option value="">All personas</option>
       {people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
@@ -82,6 +83,7 @@ export function Audit({ people }: { people: Persona[] }) {
       <option value="approval_requested">Approval requested</option>
       <option value="action_reviewed">Action reviewed</option>
     </select></label>
+    </div>
     <RunList key={query} query={query} revision={revision} />
     <Approvals onDecision={() => setRevision(current => current + 1)} />
   </section>

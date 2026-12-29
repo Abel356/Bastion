@@ -26,6 +26,9 @@ textarea { display: block; width: 100%; min-height: 6rem; resize: vertical; marg
 .evaluation-comparison th:first-child { width: 46%; }
 .evaluation-comparison small { display: block; color: #a8b9ca; font-weight: 400; margin-top: .2rem; }
 .evaluation-comparison .notice { color: #ffd48e; }
+.audit-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.audit-filters label { display: grid; gap: .35rem; flex: 1 1 12rem; min-width: 0; }
+.audit-filters select { width: 100%; min-width: 0; }
 .audit li, .result li { margin: .65rem 0; }
 .audit li button { text-align: left; overflow-wrap: anywhere; }
 .search-metrics > div { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin: .35rem 0; }
