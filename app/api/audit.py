@@ -1,5 +1,6 @@
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel
@@ -52,7 +53,7 @@ class RunFilters(BaseModel):
 
 @router.get("/runs", response_model=list[RunView])
 def runs(
-    session: SessionDependency, security: SecurityDependency, filters: RunFilters = Query()
+    session: SessionDependency, security: SecurityDependency, filters: Annotated[RunFilters, Query()]
 ) -> list[RunView]:
     del security
     records = list_recent_runs(
