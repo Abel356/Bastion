@@ -4,6 +4,7 @@ from enum import StrEnum
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
+from app.agent.models import RunStatus
 from app.api.dependencies import SecurityDependency, SessionDependency
 from app.models import AgentRunRow, RunEventRow
 from app.personas import PERSONAS
@@ -46,9 +47,10 @@ class EventView(BaseModel):
 def runs(
     session: SessionDependency, security: SecurityDependency,
     persona: AuditPersona | None = None,
+    outcome: RunStatus | None = None,
 ) -> list[RunView]:
     del security
-    records = list_recent_runs(session, persona=persona)
+    records = list_recent_runs(session, persona=persona, outcome=outcome)
     return [RunView.from_row(row) for row in records]
 
 
