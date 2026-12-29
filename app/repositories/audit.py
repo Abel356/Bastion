@@ -26,11 +26,14 @@ def list_events(session: Session, run_id: str) -> list[RunEventRow]:
     return list(session.scalars(statement))
 
 
-def list_recent_runs(session: Session, limit: int = 50) -> list[AgentRunRow]:
-    statement = select(AgentRunRow).order_by(
-        AgentRunRow.created_at.desc()
-    ).limit(limit)
-    return list(session.scalars(statement))
+def list_recent_runs(
+    session: Session, limit: int = 50, *, persona: str | None = None
+) -> list[AgentRunRow]:
+    statement = select(AgentRunRow)
+    if persona is not None:
+        statement = statement.where(AgentRunRow.user_id == persona)
+    recent = statement.order_by(AgentRunRow.created_at.desc(), AgentRunRow.id).limit(limit)
+    return list(session.scalars(recent))
 
 
 def stage_event(
