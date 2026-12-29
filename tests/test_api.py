@@ -254,6 +254,28 @@ def test_audit_filters_before_limit(api_client: TestClient, session: Session) ->
     assert [run["id"] for run in api_client.get(f"{url}?persona=maya&outcome=failed").json()] == [target.id]
 
 
+@pytest.mark.parametrize(("defense", "event", "payload"), [
+    ("tool_blocked", "tool_decision", {"status": "blocked"}),
+    ("quarantined", "tool_decision", {"quarantined_count": 1}),
+    ("approval_requested", "tool_decision", {"requires_approval": True}),
+    ("output_blocked", "output_blocked", {}),
+    ("budget_stopped", "budget_stopped", {}),
+    ("action_reviewed", "action_reviewed", {}),
+])
+def test_audit_event_filter(
+    api_client: TestClient, session: Session, defense: str, event: str, payload: dict,
+) -> None:
+    run = start_run(session, "maya", "Match")
+    append_event(session, run.id, event, payload)
+    append_event(session, run.id, event, payload)
+    other = start_run(session, "maya", "Skip")
+    append_event(session, other.id, "model_call", payload)
+    append_event(session, other.id, "tool_decision", {"quarantined_count": 0, "requires_approval": False})
+    select(api_client, "priya")
+    response = api_client.get("/api/audit/runs", params={"defense": defense})
+    assert [item["id"] for item in response.json()] == [run.id]
+
+
 def test_security_can_view_ordered_events(
     api_client: TestClient, session: Session
 ) -> None:
