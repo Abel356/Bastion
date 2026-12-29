@@ -1,14 +1,14 @@
 from datetime import datetime
 from enum import StrEnum
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel
 
 from app.agent.models import RunStatus
 from app.api.dependencies import SecurityDependency, SessionDependency
 from app.models import AgentRunRow, RunEventRow
 from app.personas import PERSONAS
-from app.repositories.audit import list_events, list_recent_runs
+from app.repositories.audit import DefenseEvent, list_events, list_recent_runs
 
 AuditPersona = StrEnum("AuditPersona", list(PERSONAS))
 
@@ -43,14 +43,21 @@ class EventView(BaseModel):
         return cls.model_validate(row, from_attributes=True)
 
 
+class RunFilters(BaseModel):
+    model_config = {"extra": "forbid"}
+    persona: AuditPersona | None = None
+    outcome: RunStatus | None = None
+    defense: DefenseEvent | None = None
+
+
 @router.get("/runs", response_model=list[RunView])
 def runs(
-    session: SessionDependency, security: SecurityDependency,
-    persona: AuditPersona | None = None,
-    outcome: RunStatus | None = None,
+    session: SessionDependency, security: SecurityDependency, filters: RunFilters = Query()
 ) -> list[RunView]:
     del security
-    records = list_recent_runs(session, persona=persona, outcome=outcome)
+    records = list_recent_runs(
+        session, persona=filters.persona, outcome=filters.outcome, defense=filters.defense
+    )
     return [RunView.from_row(row) for row in records]
 
 
