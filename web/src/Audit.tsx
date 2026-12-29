@@ -56,9 +56,11 @@ function Timeline({ runId }: { runId: string }) {
 export function Audit({ people }: { people: Persona[] }) {
   const [persona, setPersona] = useState('')
   const [outcome, setOutcome] = useState('')
+  const [defense, setDefense] = useState('')
   const filters = new URLSearchParams()
   if (persona) filters.set('persona', persona)
   if (outcome) filters.set('outcome', outcome)
+  if (defense) filters.set('defense', defense)
   const query = filters.size ? '?' + filters.toString() : ''
   const [runs, setRuns] = useState<AuditRun[]>([])
   const [error, setError] = useState('')
@@ -83,6 +85,15 @@ export function Audit({ people }: { people: Persona[] }) {
       <option value="">All outcomes</option>
       {['completed', 'blocked', 'approval_required', 'budget_exceeded', 'failed'].map(status =>
         <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>)}
+    </select></label>
+    <label>Defense event <select value={defense} onChange={event => setDefense(event.target.value)}>
+      <option value="">All events</option>
+      <option value="quarantined">Passage quarantined</option>
+      <option value="tool_blocked">Tool blocked</option>
+      <option value="output_blocked">Output blocked</option>
+      <option value="budget_stopped">Budget stopped run</option>
+      <option value="approval_requested">Approval requested</option>
+      <option value="action_reviewed">Action reviewed</option>
     </select></label>
     {error && <p role="alert">{error}</p>}
     {!error && runs.length === 0 && <p>No recent runs.</p>}
