@@ -30,6 +30,7 @@ def list_events(session: Session, run_id: str) -> list[RunEventRow]:
 class DefenseEvent(StrEnum):
     OUTPUT_BLOCKED = "output_blocked"
     BUDGET_STOPPED = "budget_stopped"
+    TOOL_BLOCKED = "tool_blocked"
 
 
 def list_recent_runs(
@@ -42,9 +43,14 @@ def list_recent_runs(
     if outcome is not None:
         statement = statement.where(AgentRunRow.status == outcome)
     if defense is not None:
-        match = select(RunEventRow.id).where(
-            RunEventRow.run_id == AgentRunRow.id, RunEventRow.event_type == defense
-        )
+        match = select(RunEventRow.id).where(RunEventRow.run_id == AgentRunRow.id)
+        if defense == DefenseEvent.TOOL_BLOCKED:
+            match = match.where(
+                RunEventRow.event_type == "tool_decision",
+                RunEventRow.payload["status"].as_string() == "blocked",
+            )
+        else:
+            match = match.where(RunEventRow.event_type == defense)
         statement = statement.where(match.exists())
     recent = statement.order_by(AgentRunRow.created_at.desc(), AgentRunRow.id).limit(limit)
     return list(session.scalars(recent))
