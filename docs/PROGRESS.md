@@ -643,3 +643,27 @@
   aggregation, category coverage, validation, browser regressions and docs.
   The view reuses the committed evidence, so its natural scope supported
   fewer than 25 checkpoints. Next, deploy and verify the public Evaluation view.
+
+## December 29, 2026 — Security audit filters
+
+- The public runtime returned HTTP 200 in offline mode at
+  `c51ce9dafef54485f7b2b5457e32395b2a485312`. Automatic deploys are off
+  and this session had no authorized Render connection. The public release
+  and its HTTPS verification remain pending.
+- Security reviewers can combine persona, outcome and six defense events.
+  SQL filters the entire history before taking the newest 50 runs. Repeated
+  events yield one run. The audit list refreshes after a draft review and
+  changing filters clears the previous timeline.
+- Chrome covered quarantine matches, empty results, reset, review updates,
+  keyboard navigation and a 320-pixel viewport. Switching personas reset the
+  prompt used by the replay test. Separate browser sessions resolved the
+  timeout. The seeded HTTPS and readiness checks passed.
+  [Compose](https://github.com/Abel356/Bastion/actions/runs/52570883794)
+- Ruff, Vite and the offline report comparison passed. Local pytest passed
+  208 tests and skipped 39 PostgreSQL cases. PostgreSQL 16 with pgvector
+  passed all 247 tests with one existing warning.
+  [Backend](https://github.com/Abel356/Bastion/actions/runs/52570883861)
+  [Offline evaluation](https://github.com/Abel356/Bastion/actions/runs/52570883886)
+- The 26 implementation, test and documentation checkpoints through
+  `a737d04` plus this handoff total 27 commits. Next, publish and verify
+  the updated demo in the authorized Render workspace.
