@@ -235,6 +235,14 @@ def test_filtered_audit_requires_security(api_client: TestClient) -> None:
         assert api_client.get(url).status_code == 403
 
 
+@pytest.mark.parametrize("query", [
+    "persona=unknown", "outcome=invalid", "defense=unrecognized", "defence=quarantined",
+])
+def test_invalid_audit_filter(api_client: TestClient, query: str) -> None:
+    select(api_client, "priya")
+    assert api_client.get(f"/api/audit/runs?{query}").status_code == 422
+
+
 def test_security_can_view_ordered_events(
     api_client: TestClient, session: Session
 ) -> None:
