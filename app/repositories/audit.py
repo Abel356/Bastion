@@ -32,6 +32,8 @@ class DefenseEvent(StrEnum):
     BUDGET_STOPPED = "budget_stopped"
     TOOL_BLOCKED = "tool_blocked"
     QUARANTINED = "quarantined"
+    APPROVAL_REQUESTED = "approval_requested"
+    ACTION_REVIEWED = "action_reviewed"
 
 
 def list_recent_runs(
@@ -49,6 +51,11 @@ def list_recent_runs(
             match = match.where(
                 RunEventRow.event_type == "tool_decision",
                 RunEventRow.payload["status"].as_string() == "blocked",
+            )
+        elif defense == DefenseEvent.APPROVAL_REQUESTED:
+            match = match.where(
+                RunEventRow.event_type == "tool_decision",
+                RunEventRow.payload["requires_approval"].as_boolean().is_(True),
             )
         elif defense == DefenseEvent.QUARANTINED:
             match = match.where(
