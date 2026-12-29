@@ -225,9 +225,12 @@ def main() -> None:
             check_benchmark_repeat(page)
         check_offline_demo(page)
         if not staging_url:
-            check_audit_filters(page)
-            check_review_filter(page)
             check_recorded_replay(page)
+            audit_page = browser.new_page()
+            audit_page.goto(base_url)
+            audit_page.get_by_label("Demo persona").select_option("maya")
+            check_audit_filters(audit_page)
+            check_review_filter(audit_page)
         browser.close()
     if staging_url:
         if args.expected_revision:
