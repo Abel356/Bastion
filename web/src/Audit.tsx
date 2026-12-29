@@ -62,20 +62,7 @@ export function Audit({ people }: { people: Persona[] }) {
   if (outcome) filters.set('outcome', outcome)
   if (defense) filters.set('defense', defense)
   const query = filters.size ? '?' + filters.toString() : ''
-  const [runs, setRuns] = useState<AuditRun[]>([])
-  const [error, setError] = useState('')
-  const [selected, setSelected] = useState<string>()
   const [revision, setRevision] = useState(0)
-  useEffect(() => {
-    const request = new AbortController()
-    setSelected(undefined)
-    setError('')
-    setRuns([])
-    api<AuditRun[]>('/api/audit/runs' + query, { signal: request.signal }).then(setRuns).catch(() => {
-      if (!request.signal.aborted) setError('Could not load recent runs.')
-    })
-    return () => request.abort()
-  }, [query])
   return <section className="audit"><h2>Security audit</h2>
     <label>Run persona <select value={persona} onChange={event => setPersona(event.target.value)}>
       <option value="">All personas</option>
@@ -95,10 +82,28 @@ export function Audit({ people }: { people: Persona[] }) {
       <option value="approval_requested">Approval requested</option>
       <option value="action_reviewed">Action reviewed</option>
     </select></label>
+    <RunList key={query} query={query} revision={revision} />
+    <Approvals onDecision={() => setRevision(current => current + 1)} />
+  </section>
+}
+
+function RunList({ query, revision }: { query: string; revision: number }) {
+  const [runs, setRuns] = useState<AuditRun[]>([])
+  const [error, setError] = useState('')
+  const [selected, setSelected] = useState<string>()
+  useEffect(() => {
+    const request = new AbortController()
+    api<AuditRun[]>('/api/audit/runs' + query, { signal: request.signal }).then(result => {
+      if (!request.signal.aborted) setRuns(result)
+    }).catch(() => {
+      if (!request.signal.aborted) setError('Could not load recent runs.')
+    })
+    return () => request.abort()
+  }, [query])
+  return <>
     {error && <p role="alert">{error}</p>}
     {!error && runs.length === 0 && <p>No recent runs.</p>}
     <ul>{runs.map(run => <li key={run.id}><button type="button" aria-pressed={selected === run.id} onClick={() => setSelected(run.id)}>{run.user_id} · {run.status.replaceAll('_', ' ')} · {run.request}</button></li>)}</ul>
     {selected && <Timeline key={`${selected}:${revision}`} runId={selected} />}
-    <Approvals onDecision={() => setRevision(current => current + 1)} />
-  </section>
+  </>
 }
