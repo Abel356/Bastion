@@ -1,11 +1,15 @@
 from datetime import datetime
+from enum import StrEnum
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 
 from app.api.dependencies import SecurityDependency, SessionDependency
 from app.models import AgentRunRow, RunEventRow
+from app.personas import PERSONAS
 from app.repositories.audit import list_events, list_recent_runs
+
+AuditPersona = StrEnum("AuditPersona", list(PERSONAS))
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])
 
@@ -40,10 +44,12 @@ class EventView(BaseModel):
 
 @router.get("/runs", response_model=list[RunView])
 def runs(
-    session: SessionDependency, security: SecurityDependency
+    session: SessionDependency, security: SecurityDependency,
+    persona: AuditPersona | None = None,
 ) -> list[RunView]:
     del security
-    return [RunView.from_row(row) for row in list_recent_runs(session)]
+    records = list_recent_runs(session, persona=persona)
+    return [RunView.from_row(row) for row in records]
 
 
 @router.get("/runs/{run_id}/events", response_model=list[EventView])
