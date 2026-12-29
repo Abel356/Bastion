@@ -243,6 +243,17 @@ def test_invalid_audit_filter(api_client: TestClient, query: str) -> None:
     assert api_client.get(f"/api/audit/runs?{query}").status_code == 422
 
 
+def test_audit_filters_before_limit(api_client: TestClient, session: Session) -> None:
+    target = start_run(session, "maya", "Find this earlier run")
+    target.status = "failed"
+    for index in range(51):
+        start_run(session, "jonah", f"Later run {index}")
+    select(api_client, "priya")
+    url = "/api/audit/runs"
+    assert len(api_client.get(url).json()) == 50
+    assert [run["id"] for run in api_client.get(f"{url}?persona=maya&outcome=failed").json()] == [target.id]
+
+
 def test_security_can_view_ordered_events(
     api_client: TestClient, session: Session
 ) -> None:
